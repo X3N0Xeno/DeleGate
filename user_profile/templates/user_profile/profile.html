@@ -16,7 +16,7 @@
         </p>
       </div>
     </div>
-    <span class="flag flag-accent">{{ profile.get_preferred_role_display }}</span>
+    <span class="flag flag-accent">{% if ui_workspace.can_switch %}Manager / Admin{% else %}Member{% endif %}</span>
   </header>
 
   <dl class="stats">
@@ -26,31 +26,37 @@
     <div class="stat-item"><dt>Completion rate</dt><dd>{{ stats.completion_rate }}<small>%</small></dd></div>
   </dl>
 
+  <section class="setting">
+    <div>
+      <h2 class="setting-title">Groves &amp; Projects</h2>
+      <p class="setting-desc">Your workspace access is governed by your assigned Grove and Project roles.</p>
+    </div>
+    <div class="setting-body sheet-stack">
+      <div>
+        <span class="label">Groves</span>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px;">
+          {% for gm in grove_memberships %}
+          <span class="gate-pill">{{ gm.grove.name }} &middot; {{ gm.get_role_display }}</span>
+          {% empty %}
+          <span class="hint">Not assigned to a Grove yet.</span>
+          {% endfor %}
+        </div>
+      </div>
+      <div>
+        <span class="label">Project Assignments</span>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px;">
+          {% for pm in project_memberships %}
+          <span class="gate-pill">{{ pm.project.name }} &middot; {{ pm.get_role_display }}</span>
+          {% empty %}
+          <span class="hint">No explicit project assignments (Grove Admins inherit access to all Grove projects).</span>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </section>
+
   <form method="POST" class="ledger-form">
     {% csrf_token %}
-
-    <section class="setting">
-      <div>
-        <h2 class="setting-title">Workspace</h2>
-        <p class="setting-desc">The workspace DeleGate opens when you sign in. You can still switch from the account menu at any time.</p>
-      </div>
-      <div class="setting-body">
-        <fieldset class="field">
-          <legend class="label">Open to</legend>
-          <div class="seg" role="radiogroup" aria-label="Default workspace">
-            <label class="seg-opt">
-              <input type="radio" name="preferred_role" value="CLAIMANT"{% if profile.preferred_role == 'CLAIMANT' %} checked{% endif %}>
-              <span>Open work</span>
-            </label>
-            <label class="seg-opt">
-              <input type="radio" name="preferred_role" value="ASSIGNER"{% if profile.preferred_role == 'ASSIGNER' %} checked{% endif %}>
-              <span>Gate hub</span>
-            </label>
-          </div>
-          <span class="hint">Open work is for mining and finishing tasks. Gate hub is for dispatching, reviewing and clearing gates.</span>
-        </fieldset>
-      </div>
-    </section>
 
     <section class="setting">
       <div>

@@ -37,6 +37,37 @@
             DeleGate
           </a>
 
+          {% if user.is_authenticated %}
+          <details class="menu project-menu">
+            <summary class="project-summary" aria-label="Select grove">
+              <span class="mono" style="font-size: 0.72rem; opacity: 0.7; text-transform: uppercase;">Grove</span>
+              <span class="project-current-name">{{ ui_active_grove.name|default:"No Grove" }}</span>
+              <svg class="ico" aria-hidden="true"><use href="#i-chevron"/></svg>
+            </summary>
+            <div class="menu-panel project-menu-panel">
+              <div class="menu-who">
+                <strong>Groves</strong>
+                <span>{{ ui_groves|length }} workspace{{ ui_groves|length|pluralize }}</span>
+              </div>
+              <div class="project-menu-list">
+                {% for g in ui_groves %}
+                <a class="nav-link{% if ui_active_grove and g.pk == ui_active_grove.pk %} is-active{% endif %}" href="{% url 'switch_grove' %}?grove={{ g.pk }}">
+                  <span class="nav-link-text">{{ g.name }}</span>
+                  {% if ui_active_grove and g.pk == ui_active_grove.pk %}<span class="menu-check">&check;</span>{% endif %}
+                </a>
+                {% empty %}
+                <span class="hint" style="padding: 6px 10px; display: block;">No groves yet</span>
+                {% endfor %}
+              </div>
+              <div class="menu-rule"></div>
+              <button type="button" class="nav-link" data-open-drawer="tpl-new-grove">
+                <svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg>
+                <span class="nav-link-text">New grove</span>
+              </button>
+            </div>
+          </details>
+          {% endif %}
+
           {% if projects %}
           <details class="menu project-menu">
             <summary class="project-summary" aria-label="Select project">
@@ -50,7 +81,7 @@
               </div>
               <div class="project-menu-list">
                 {% for p in projects %}
-                <a class="nav-link{% if project and p.pk == project.pk %} is-active{% endif %}" href="?project={{ p.pk }}{% if current_view and current_view != 'gates' %}&amp;view={{ current_view }}{% endif %}">
+                <a class="nav-link{% if project and p.pk == project.pk %} is-active{% endif %}" href="?{% if ui_active_grove %}grove={{ ui_active_grove.pk }}&amp;{% endif %}project={{ p.pk }}{% if current_view and current_view != 'gates' %}&amp;view={{ current_view }}{% endif %}">
                   <span class="nav-link-text">{{ p.name }}</span>
                   {% if project and p.pk == project.pk %}<span class="menu-check">&check;</span>{% endif %}
                 </a>
@@ -82,7 +113,7 @@
               <a class="nav-link" href="{% url 'user_settings:settings' %}">
                 <svg class="ico" aria-hidden="true"><use href="#i-sliders"/></svg> Settings
               </a>
-              {% if ui_workspace %}
+              {% if ui_workspace and ui_workspace.can_switch %}
               <a class="nav-link" href="{{ ui_workspace.other_url }}">
                 <svg class="ico" aria-hidden="true"><use href="#i-swap"/></svg> Switch to {{ ui_workspace.other_label|lower }}
               </a>
@@ -105,6 +136,24 @@
     </div>
   </div>
   {% endblock %}
+
+  {% if user.is_authenticated %}
+  <template id="tpl-new-grove" data-title="New Grove" data-kicker="Team Workspace">
+    <form method="POST" action="{% url 'create_grove' %}" class="sheet-section sheet-stack">
+      {% csrf_token %}
+      <div class="field">
+        <label for="grove_name">Grove name</label>
+        <input class="input" type="text" name="name" id="grove_name" placeholder="EQNX" required autofocus>
+        <span class="hint">A Grove groups your projects and team members. You become its Grove Admin.</span>
+      </div>
+      <div class="field">
+        <label for="grove_desc">Description</label>
+        <textarea class="textarea" name="description" id="grove_desc" rows="3" placeholder="Organization, studio, or department scope."></textarea>
+      </div>
+      <div><button type="submit" class="btn">Create grove</button></div>
+    </form>
+  </template>
+  {% endif %}
 
   {% block toasts %}
   <div class="toasts" id="toasts" role="region" aria-label="Notifications">

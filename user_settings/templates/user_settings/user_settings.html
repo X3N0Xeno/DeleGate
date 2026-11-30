@@ -58,18 +58,10 @@
 
     <section class="setting">
       <div>
-        <h2 class="setting-title">Workspace</h2>
-        <p class="setting-desc">What opens when you sign in, and what new tasks start with.</p>
+        <h2 class="setting-title">Workflow</h2>
+        <p class="setting-desc">Default task settings. Workspace access is managed by your Grove Admin and Project Managers.</p>
       </div>
       <div class="setting-body">
-        <div class="field">
-          <label for="default_dashboard">Open to</label>
-          <select class="select" name="default_dashboard" id="default_dashboard">
-            <option value="CLAIMANT"{% if settings.default_dashboard == 'CLAIMANT' %} selected{% endif %}>Open work (mine and finish tasks)</option>
-            <option value="ASSIGNER"{% if settings.default_dashboard == 'ASSIGNER' %} selected{% endif %}>Gate hub (dispatch, review, clear gates)</option>
-          </select>
-          <span class="hint">You can still switch from the account menu at any time.</span>
-        </div>
         <div class="field">
           <label for="default_priority">Default task priority</label>
           <select class="select" name="default_priority" id="default_priority">

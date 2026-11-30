@@ -3,11 +3,13 @@
 {% block title %}Gate hub | DeleGate{% endblock %}
 
 {% block project_dropdown_extra %}
+{% if is_current_grove_admin %}
 <div class="menu-rule"></div>
 <button type="button" class="nav-link" data-open-drawer="tpl-new-project">
   <svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg>
   <span class="nav-link-text">New project</span>
 </button>
+{% endif %}
 {% endblock %}
 
 {% block content %}
@@ -15,18 +17,25 @@
 
   {% if not project %}
   <div class="empty">
-    <h3>No projects yet</h3>
-    <p>Create a project to start laying out its stage gates and dispatching work.</p>
+    <h3>No projects in {{ active_grove.name|default:"this Grove" }}</h3>
+    <p>{% if is_current_grove_admin %}Create a project inside {{ active_grove.name }} to start laying out stage gates and dispatching work.{% else %}Ask your Grove Admin to create a project or assign you as a Project Manager.{% endif %}</p>
+    {% if is_current_grove_admin %}
     <p class="empty-action"><button type="button" class="btn" data-open-drawer="tpl-new-project">New project</button></p>
+    {% endif %}
   </div>
 
   {% else %}
   <header class="page-head">
     <div>
+      <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 4px;">
+        {% if project.grove %}<span class="gate-pill">{{ project.grove.name }}</span>{% endif %}
+        <span class="flag flag-accent">{{ project_role_label }}</span>
+      </div>
       <h1 class="page-title">{{ project.name }}</h1>
       {% if project.description %}<p class="page-sub">{{ project.description }}</p>{% endif %}
     </div>
     <div class="head-actions">
+      <button type="button" class="btn btn-ghost" data-open-drawer="tpl-roster">Team &amp; Roster</button>
       <button type="button" class="btn btn-ghost" data-open-drawer="tpl-new-gate">Add gate</button>
       <button type="button" class="btn" data-open-drawer="tpl-new-task" data-shortcut="c">New task <kbd>C</kbd></button>
     </div>
@@ -138,9 +147,11 @@
 
 {# ================== Drawer contents ================== #}
 
-<template id="tpl-new-project" data-title="New project" data-kicker="">
+{% if is_current_grove_admin %}
+<template id="tpl-new-project" data-title="New project" data-kicker="{{ active_grove.name|default:'Grove' }}">
   <form method="POST" action="{% url 'create_project' %}" class="sheet-section sheet-stack">
     {% csrf_token %}
+    {% if active_grove %}<input type="hidden" name="grove_id" value="{{ active_grove.pk }}">{% endif %}
     <div class="field">
       <label for="proj_name">Project name</label>
       <input class="input" type="text" name="name" id="proj_name" placeholder="Mobile app v2" required autofocus>
@@ -148,13 +159,112 @@
     <div class="field">
       <label for="proj_desc">Description</label>
       <textarea class="textarea" name="description" id="proj_desc" rows="3" placeholder="Scope, milestones and what done looks like."></textarea>
-      <span class="hint">Optional. It shows under the project name.</span>
+      <span class="hint">Created inside {{ active_grove.name|default:"your active Grove" }}.</span>
     </div>
     <div><button type="submit" class="btn">Create project</button></div>
   </form>
 </template>
+{% endif %}
 
 {% if project %}
+<template id="tpl-roster" data-title="Team &amp; Roster" data-kicker="{{ project.grove.name|default:'Grove' }} / {{ project.name }}">
+  <section class="sheet-section sheet-stack">
+    <h3 class="sheet-label">Project Roster ({{ project_members|length }})</h3>
+    <ul class="rows">
+      {% for pm in project_members %}
+      <li class="row">
+        <div class="row-main">
+          <strong>@{{ pm.user.username }}</strong>
+          <p class="row-meta">
+            <span class="flag {% if pm.role == 'MANAGER' %}flag-accent{% endif %}">{{ pm.get_role_display }}</span>
+            {% if pm.user.get_full_name %}<span>{{ pm.user.get_full_name }}</span>{% endif %}
+          </p>
+        </div>
+        <div class="row-action">
+          {% if pm.role != 'MANAGER' or is_current_grove_admin %}
+          <form method="POST" action="{% url 'project_remove_member' project.pk pm.user.pk %}">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-quiet btn-sm">Remove</button>
+          </form>
+          {% endif %}
+        </div>
+      </li>
+      {% empty %}
+      <li class="row"><span class="faint">No project members assigned yet.</span></li>
+      {% endfor %}
+    </ul>
+
+    <form method="POST" action="{% url 'project_assign_member' project.pk %}" class="sheet-stack" style="margin-top: 12px;">
+      {% csrf_token %}
+      <div class="field-pair">
+        <div class="field">
+          <label for="assign_user_id">Grove Member</label>
+          <select class="select" name="user_id" id="assign_user_id">
+            <option value="">-- Enter username below --</option>
+            {% for gm in grove_members %}
+            <option value="{{ gm.user.pk }}">@{{ gm.user.username }} ({{ gm.get_role_display }})</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="field">
+          <label for="assign_role">Project Role</label>
+          <select class="select" name="role" id="assign_role">
+            <option value="MEMBER">Member (Claimant)</option>
+            {% if is_current_grove_admin %}
+            <option value="MANAGER">Project Manager</option>
+            {% endif %}
+          </select>
+        </div>
+      </div>
+      <div class="field">
+        <label for="assign_username">Or assign by @username</label>
+        <input class="input" type="text" name="username" id="assign_username" placeholder="e.g. jvelos">
+        <span class="hint">{% if is_current_grove_admin %}Grove Admins can appoint Project Managers or Members.{% else %}Project Managers can assign Members to this project.{% endif %}</span>
+      </div>
+      <div><button type="submit" class="btn btn-sm">Assign to project</button></div>
+    </form>
+  </section>
+
+  {% if project.grove %}
+  <section class="sheet-section sheet-stack">
+    <h3 class="sheet-label">{{ project.grove.name }} Grove Directory ({{ grove_members|length }})</h3>
+    <ul class="rows">
+      {% for gm in grove_members %}
+      <li class="row">
+        <div class="row-main">
+          <strong>@{{ gm.user.username }}</strong>
+          <p class="row-meta">
+            <span class="flag {% if gm.role == 'ADMIN' %}flag-accent{% endif %}">{{ gm.get_role_display }}</span>
+            {% if gm.user.get_full_name %}<span>{{ gm.user.get_full_name }}</span>{% endif %}
+          </p>
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+
+    {% if is_current_grove_admin %}
+    <form method="POST" action="{% url 'grove_add_member' project.grove.pk %}" class="sheet-stack" style="margin-top: 12px;">
+      {% csrf_token %}
+      <div class="field-pair">
+        <div class="field">
+          <label for="grove_invite_user">Invite @username to Grove</label>
+          <input class="input" type="text" name="username" id="grove_invite_user" placeholder="username" required>
+        </div>
+        <div class="field">
+          <label for="grove_invite_role">Grove Role</label>
+          <select class="select" name="role" id="grove_invite_role">
+            <option value="MEMBER">Grove Member</option>
+            <option value="ADMIN">Grove Admin</option>
+          </select>
+        </div>
+      </div>
+      <div><button type="submit" class="btn btn-sm btn-ghost">Add to {{ project.grove.name }}</button></div>
+    </form>
+    {% endif %}
+  </section>
+  {% endif %}
+</template>
+
 <template id="tpl-new-gate" data-title="Add a stage gate" data-kicker="{{ project.name }}">
   <form method="POST" action="{% url 'add_gate' project.pk %}" class="sheet-section sheet-stack">
     {% csrf_token %}
@@ -310,7 +420,7 @@
   </section>
   {% endif %}
 
-  {% include 'home/partials/_thread.html' with placeholder='Write feedback or guidance for the claimant…' %}
+  {% include 'home/partials/_thread.html' with placeholder='Write feedback or guidance for the claimant...' %}
 
   <section class="sheet-section">
     <form method="POST" action="{% url 'task_delete' task.pk %}"
