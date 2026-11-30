@@ -1,0 +1,133 @@
+{% if current_view == 'table' %}
+<section class="work-view-container table-view" aria-label="Spreadsheet-like High-Density Task Table">
+  <header class="work-view-header">
+    <div>
+      <h2 class="work-view-title">Spreadsheet List</h2>
+      <p class="work-view-sub">High-density spreadsheet layout with comprehensive delivery attributes and rapid drawer access.</p>
+    </div>
+    <div class="view-meta mono">
+      <span>{{ work_views.all_tasks|length }} records</span>
+    </div>
+  </header>
+
+  <div class="spreadsheet-table-wrap">
+    <table class="spreadsheet-table">
+      <thead>
+        <tr>
+          <th class="th-key mono">Key</th>
+          <th class="th-title">Task Title</th>
+          <th class="th-gate">Gate</th>
+          <th class="th-prio">Priority</th>
+          <th class="th-status">Status</th>
+          <th class="th-points mono">Effort</th>
+          <th class="th-sprint">Sprint</th>
+          <th class="th-assignee">Assignee</th>
+          <th class="th-due mono">Due Date</th>
+          <th class="th-links">Links</th>
+          <th class="th-action">Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for task in work_views.all_tasks %}
+        <tr class="spreadsheet-row{% if task.status == 'COMPLETED' %} is-completed{% endif %}">
+          <td class="td-key mono">#{{ task.pk }}</td>
+          <td class="td-title">
+            <button type="button" class="table-title-btn" data-open-drawer="tpl-task-{{ task.pk }}">
+              {{ task.title }}
+            </button>
+            {% if task.is_blocked %}
+            <span class="flag flag-danger text-xs ml-xs">Blocked</span>
+            {% endif %}
+          </td>
+          <td class="td-gate">
+            <span class="gate-pill">G{{ task.gate.order }}</span>
+          </td>
+          <td class="td-prio">
+            {% include 'home/partials/_prio.html' with p=task.priority label=task.get_priority_display %}
+          </td>
+          <td class="td-status">
+            <span class="status-chip status-{{ task.status|lower }} mono">
+              {{ task.get_status_display }}
+            </span>
+          </td>
+          <td class="td-points mono">
+            <span>{{ task.effort_points }} pts</span>
+          </td>
+          <td class="td-sprint mono">
+            {% if task.sprint %}
+            <span class="sprint-pill">{{ task.sprint.name }}</span>
+            {% else %}
+            <span class="faint">Backlog</span>
+            {% endif %}
+          </td>
+          <td class="td-assignee">
+            {% if task.claimed_by %}
+            <span class="assignee-pill">
+              <svg class="ico ico-sm" aria-hidden="true"><use href="#i-user"/></svg>
+              <span>@{{ task.claimed_by.username }}</span>
+            </span>
+            {% else %}
+            <span class="faint">Unassigned</span>
+            {% endif %}
+          </td>
+          <td class="td-due mono">
+            {% if task.due_date %}
+            <span class="due{% if task.due_date < today and task.status != 'COMPLETED' %} is-late{% endif %}">
+              {{ task.due_date|date:"M j, Y" }}
+            </span>
+            {% else %}
+            <span class="faint">&mdash;</span>
+            {% endif %}
+          </td>
+          <td class="td-links mono">
+            {% if task.links.count %}
+            <span class="kcard-links">
+              <svg class="ico ico-sm" aria-hidden="true"><use href="#i-link"/></svg>
+              <span>{{ task.links.count }}</span>
+            </span>
+            {% else %}
+            <span class="faint">0</span>
+            {% endif %}
+          </td>
+          <td class="td-action">
+            <button type="button" class="btn btn-sm btn-ghost" data-open-drawer="tpl-task-{{ task.pk }}">Open &rarr;</button>
+          </td>
+        </tr>
+        {% empty %}
+        <tr>
+          <td colspan="11" class="text-center faint py-lg">No tasks found.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+
+{# Drawer for New Sprint Creation #}
+<template id="tpl-new-sprint" data-title="New Sprint Iteration" data-kicker="{{ project.name }}">
+  <form method="POST" action="{% url 'create_sprint' project.pk %}" class="sheet-stack">
+    {% csrf_token %}
+    <div class="field">
+      <label class="label" for="sprint-name">Sprint Name</label>
+      <input class="input" type="text" name="name" id="sprint-name" placeholder="e.g. Sprint 3: Production Hardening" required>
+    </div>
+    <div class="field">
+      <label class="label" for="sprint-goal">Sprint Goal</label>
+      <input class="input" type="text" name="goal" id="sprint-goal" placeholder="What is the objective of this sprint?">
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <label class="label" for="sprint-start">Start Date</label>
+        <input class="input" type="date" name="start_date" id="sprint-start">
+      </div>
+      <div class="field">
+        <label class="label" for="sprint-end">End Date</label>
+        <input class="input" type="date" name="end_date" id="sprint-end">
+      </div>
+    </div>
+    <div class="sheet-actions mt-md">
+      <button type="submit" class="btn">Create sprint</button>
+    </div>
+  </form>
+</template>

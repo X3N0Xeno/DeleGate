@@ -1,0 +1,185 @@
+{% if current_view == 'sprints' %}
+<section class="work-view-container sprints-view" aria-label="Scrum Sprints and Backlog Management">
+  <header class="work-view-header">
+    <div>
+      <h2 class="work-view-title">Backlogs &amp; Sprints</h2>
+      <p class="work-view-sub">Organize, prioritize, and scope work into iterations for Scrum or continuous flows.</p>
+    </div>
+    <div class="head-actions">
+      <button type="button" class="btn btn-sm" data-open-drawer="tpl-new-sprint">
+        <svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg>
+        <span>New Sprint</span>
+      </button>
+    </div>
+  </header>
+
+  {# --- Active Sprint Card --- #}
+  {% if work_views.active_sprint %}
+  <div class="sprint-card sprint-card-active">
+    <div class="sprint-card-head">
+      <div>
+        <div class="sprint-headline">
+          <span class="sprint-status-badge is-active">Active Sprint</span>
+          <h3 class="sprint-name">{{ work_views.active_sprint.name }}</h3>
+        </div>
+        {% if work_views.active_sprint.goal %}
+        <p class="sprint-goal"><strong>Goal:</strong> {{ work_views.active_sprint.goal }}</p>
+        {% endif %}
+        {% if work_views.active_sprint.start_date and work_views.active_sprint.end_date %}
+        <p class="sprint-dates mono">
+          {{ work_views.active_sprint.start_date|date:"M j" }} &ndash; {{ work_views.active_sprint.end_date|date:"M j, Y" }}
+        </p>
+        {% endif %}
+      </div>
+
+      <div class="sprint-burndown-box">
+        <div class="sprint-burndown-meta mono">
+          <span><strong>{{ work_views.active_sprint_completed_pts }}</strong> / {{ work_views.active_sprint_total_pts }} pts</span>
+          <span>{{ work_views.active_sprint_progress }}% completed</span>
+        </div>
+        <div class="meter sprint-meter" style="--v: {{ work_views.active_sprint_progress }}" role="img" aria-label="Sprint {{ work_views.active_sprint_progress }} percent complete">
+          <span></span>
+        </div>
+      </div>
+    </div>
+
+    {# --- Sprint Scope Task List --- #}
+    <div class="sprint-tasks-wrap">
+      <div class="sprint-section-head">
+        <h4 class="sprint-section-title">Committed Scope ({{ work_views.active_sprint_tasks|length }} tasks)</h4>
+        <span class="mono faint">{{ work_views.active_sprint_total_pts }} pts scoped</span>
+      </div>
+
+      {% if work_views.active_sprint_tasks %}
+      <ul class="rows">
+        {% for task in work_views.active_sprint_tasks %}
+        <li class="row" id="sprint-task-{{ task.pk }}">
+          <span class="row-glyph">{% include 'home/partials/_stat.html' with s=task.status label=task.get_status_display %}</span>
+          <div class="row-main">
+            <button type="button" class="row-title{% if task.status == 'COMPLETED' %} is-done{% endif %}" data-open-drawer="tpl-task-{{ task.pk }}">
+              {{ task.title }}
+            </button>
+            <p class="row-meta">
+              <span class="gate-pill">G{{ task.gate.order }}</span>
+              <span>{{ task.get_status_display }}</span>
+              {% if task.claimed_by %}<span>Mined by @{{ task.claimed_by.username }}</span>{% else %}<span>In open pool</span>{% endif %}
+              {% if task.is_blocked %}<span class="flag flag-danger">Blocked</span>{% endif %}
+              {% if task.is_multiclaimable %}<span class="flag">Multi-claim</span>{% endif %}
+            </p>
+          </div>
+          <span class="row-figs mono">
+            {% include 'home/partials/_prio.html' with p=task.priority label=task.get_priority_display %}
+            <span>{{ task.effort_points }} pts</span>
+            {% if task.due_date %}<span class="due{% if task.due_date < today and task.status != 'COMPLETED' %} is-late{% endif %}">{{ task.due_date|date:"M j" }}</span>{% endif %}
+          </span>
+          <div class="row-action">
+            <form method="POST" action="{% url 'task_set_sprint' task.pk %}">
+              {% csrf_token %}
+              <input type="hidden" name="sprint_id" value="none">
+              <button type="submit" class="btn btn-sm btn-ghost" title="Move to Product Backlog">To Backlog &darr;</button>
+            </form>
+          </div>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <div class="empty empty-sm">
+        <p>No tasks currently scoped for this sprint. Pull tasks from the backlog below!</p>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+  {% else %}
+  <div class="empty">
+    <h3>No Active Sprint</h3>
+    <p>Create and activate an iteration to start planning sprint goals.</p>
+    <p class="empty-action"><button type="button" class="btn" data-open-drawer="tpl-new-sprint">New Sprint</button></p>
+  </div>
+  {% endif %}
+
+  {# --- Upcoming Sprints Preview --- #}
+  {% if work_views.upcoming_sprints %}
+  <div class="section-gap">
+    <div class="pane-head">
+      <h3 class="pane-title">Upcoming Sprints</h3>
+      <span class="pane-aux mono">{{ work_views.upcoming_sprints|length }} planned</span>
+    </div>
+    <div class="upcoming-sprints-grid">
+      {% for s in work_views.upcoming_sprints %}
+      <div class="upcoming-sprint-chip">
+        <div class="upcoming-sprint-info">
+          <h4 class="upcoming-sprint-name">{{ s.name }}</h4>
+          {% if s.goal %}<p class="upcoming-sprint-goal">{{ s.goal }}</p>{% endif %}
+          {% if s.start_date and s.end_date %}
+          <p class="mono faint text-xs">{{ s.start_date|date:"M j" }} &ndash; {{ s.end_date|date:"M j, Y" }}</p>
+          {% endif %}
+        </div>
+        <div class="upcoming-sprint-meta mono">
+          <span>{{ s.tasks.count }} task{{ s.tasks.count|pluralize }}</span>
+          <span>{{ s.total_points }} pts</span>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  {# --- Product Backlog Section --- #}
+  <div class="backlog-section section-gap">
+    <div class="pane-head">
+      <div>
+        <h3 class="pane-title">Product Backlog Pool</h3>
+        <p class="pane-intro">Unscheduled work ready to be scoped into active or upcoming sprints.</p>
+      </div>
+      <div class="pane-aux mono">
+        <span>{{ work_views.backlog_tasks|length }} items</span>
+        <span>&bull;</span>
+        <span>{{ work_views.backlog_total_pts }} pts</span>
+      </div>
+    </div>
+
+    {% if work_views.backlog_tasks %}
+    <ul class="rows">
+      {% for task in work_views.backlog_tasks %}
+      <li class="row" id="backlog-task-{{ task.pk }}">
+        <span class="row-glyph">{% include 'home/partials/_prio.html' with p=task.priority label=task.get_priority_display %}</span>
+        <div class="row-main">
+          <button type="button" class="row-title{% if task.status == 'COMPLETED' %} is-done{% endif %}" data-open-drawer="tpl-task-{{ task.pk }}">
+            {{ task.title }}
+          </button>
+          <p class="row-meta">
+            <span class="gate-pill">G{{ task.gate.order }}</span>
+            <span>{{ task.get_status_display }}</span>
+            {% if task.claimed_by %}<span>Mined by @{{ task.claimed_by.username }}</span>{% endif %}
+            {% if task.is_blocked %}<span class="flag flag-danger">Blocked</span>{% endif %}
+            {% if task.is_multiclaimable %}<span class="flag">Multi-claim</span>{% endif %}
+          </p>
+        </div>
+        <span class="row-figs mono">
+          <span>{{ task.effort_points }} pts</span>
+          {% if task.due_date %}<span class="due{% if task.due_date < today and task.status != 'COMPLETED' %} is-late{% endif %}">{{ task.due_date|date:"M j" }}</span>{% endif %}
+        </span>
+        <div class="row-action">
+          {% if work_views.active_sprint %}
+          <form method="POST" action="{% url 'task_set_sprint' task.pk %}">
+            {% csrf_token %}
+            <input type="hidden" name="sprint_id" value="{{ work_views.active_sprint.pk }}">
+            <button type="submit" class="btn btn-sm btn-ghost">+ Active Sprint</button>
+          </form>
+          {% endif %}
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <div class="empty empty-sm">
+      <p>All project tasks are currently assigned to active or upcoming sprints.</p>
+    </div>
+    {% endif %}
+  </div>
+</section>
+{% endif %}
+
+{# ========================================================================= #}
+{# VIEW 3: VISUAL TIMELINES & ROADMAPS (GANTT SCHEDULE)                      #}
+{# ========================================================================= #}

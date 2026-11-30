@@ -1,0 +1,54 @@
+{% if current_view == 'calendar' %}
+<section class="work-view-container calendar-view" aria-label="Monthly Calendar View">
+  <header class="work-view-header">
+    <div>
+      <h2 class="work-view-title">{{ work_views.current_month_name }}</h2>
+      <p class="work-view-sub">Track release targets, due dates, and sprint milestones across the monthly cycle.</p>
+    </div>
+    <div class="view-meta mono">
+      <span>Today: {{ today|date:"F j, Y" }}</span>
+    </div>
+  </header>
+
+  <div class="calendar-grid">
+    <div class="calendar-weekdays-row">
+      <span class="calendar-weekday is-weekend">Sun</span>
+      <span class="calendar-weekday">Mon</span>
+      <span class="calendar-weekday">Tue</span>
+      <span class="calendar-weekday">Wed</span>
+      <span class="calendar-weekday">Thu</span>
+      <span class="calendar-weekday">Fri</span>
+      <span class="calendar-weekday is-weekend">Sat</span>
+    </div>
+
+    {% for week in work_views.calendar_weeks %}
+    <div class="calendar-week-row">
+      {% for day in week %}
+      <div class="calendar-day-cell{% if day.is_today %} is-today{% endif %}{% if not day.is_current_month %} is-other-month{% endif %}">
+        <div class="calendar-day-head">
+          <span class="calendar-day-num mono">{{ day.day }}</span>
+          {% if day.is_today %}
+          <span class="calendar-today-badge mono">TODAY</span>
+          {% endif %}
+        </div>
+
+        <div class="calendar-day-tasks">
+          {% for t in day.tasks %}
+          <button type="button" class="calendar-task-chip status-{{ t.status|lower }}" data-open-drawer="tpl-task-{{ t.pk }}" title="{{ t.title }} ({{ t.effort_points }} pts)">
+            <span class="chip-status-dot"></span>
+            <span class="chip-title">{{ t.title }}</span>
+            <span class="chip-pts mono">{{ t.effort_points }}p</span>
+          </button>
+          {% endfor %}
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+{# ========================================================================= #}
+{# VIEW 5: SPREADSHEET LIST (AIRTABLE / LINEAR STYLE TABLE)                  #}
+{# ========================================================================= #}

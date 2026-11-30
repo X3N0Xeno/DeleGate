@@ -1,0 +1,136 @@
+{% if current_view == 'kanban' %}
+<section class="work-view-container kanban-view" aria-label="Kanban Continuous Flow Board">
+  <header class="work-view-header">
+    <div>
+      <h2 class="work-view-title">Continuous Flow Board</h2>
+      <p class="work-view-sub">Visualize work across delivery phases with WIP point totals and quick progression.</p>
+    </div>
+    <div class="view-meta mono">
+      <span>{{ work_views.all_tasks|length }} total tasks</span>
+    </div>
+  </header>
+
+  <div class="kanban-grid">
+    {% for col in work_views.kanban_cols %}
+    <div class="kanban-column" data-status="{{ col.status }}">
+      <div class="kanban-col-head">
+        <div class="kanban-col-title-wrap">
+          <span class="status-pip" style="--pip-color: {{ col.color }};"></span>
+          <h3 class="kanban-col-title">{{ col.label }}</h3>
+        </div>
+        <div class="kanban-col-metrics mono">
+          <span class="tab-badge mono">{{ col.count }}</span>
+          <span class="kanban-col-pts">{{ col.points }}<small>pts</small></span>
+        </div>
+      </div>
+
+      <div class="kanban-cards">
+        {% for task in col.tasks %}
+        <article class="kanban-card" id="kcard-{{ task.pk }}">
+          <div class="kcard-top">
+            <span class="gate-pill">G{{ task.gate.order }}</span>
+            {% include 'home/partials/_prio.html' with p=task.priority label=task.get_priority_display %}
+            <span class="kcard-pts mono">{{ task.effort_points }} pts</span>
+          </div>
+
+          <button type="button" class="kcard-title{% if task.status == 'COMPLETED' %} is-done{% endif %}" data-open-drawer="tpl-task-{{ task.pk }}">
+            {{ task.title }}
+          </button>
+
+          <div class="kcard-meta">
+            {% if task.claimed_by %}
+            <span class="kcard-user" title="Claimant">
+              <svg class="ico ico-sm" aria-hidden="true"><use href="#i-user"/></svg>
+              <span>@{{ task.claimed_by.username }}</span>
+            </span>
+            {% else %}
+            <span class="kcard-user faint">
+              <svg class="ico ico-sm" aria-hidden="true"><use href="#i-user"/></svg>
+              <span>Unassigned</span>
+            </span>
+            {% endif %}
+
+            {% if task.due_date %}
+            <span class="due{% if task.due_date < today and task.status != 'COMPLETED' %} is-late{% endif %} mono">
+              {{ task.due_date|date:"M j" }}
+            </span>
+            {% endif %}
+          </div>
+
+          <div class="kcard-flags">
+            {% if task.is_blocked %}
+            <span class="flag flag-danger">Blocked: {{ task.blocker_note|truncatechars:18 }}</span>
+            {% endif %}
+            {% if task.is_multiclaimable %}
+            <span class="flag">Multi-claim</span>
+            {% endif %}
+            {% if task.links.count %}
+            <span class="kcard-links mono" title="{{ task.links.count }} linked resource{{ task.links.count|pluralize }}">
+              <svg class="ico ico-sm" aria-hidden="true"><use href="#i-link"/></svg>
+              <span>{{ task.links.count }}</span>
+            </span>
+            {% endif %}
+          </div>
+
+          <div class="kcard-actions">
+            {% if task.status == 'OPEN' %}
+              {% if not task.gate.is_unlocked %}
+              <span class="kcard-note faint">Gate locked</span>
+              {% elif user_has_active_task and not task.is_multiclaimable %}
+              <button type="button" class="btn btn-sm is-disabled" data-toast-warning="Finish your active task first.">Mine!</button>
+              {% else %}
+              <form method="POST" action="{% url 'mine_task' task.pk %}">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-sm">Mine!</button>
+              </form>
+              {% endif %}
+            {% elif task.status == 'CLAIMED' %}
+              {% if task.claimed_by == request.user %}
+              <form method="POST" action="{% url 'task_status_action' task.pk %}">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="start">
+                <button type="submit" class="btn btn-sm">Start &rarr;</button>
+              </form>
+              {% else %}
+              <form method="POST" action="{% url 'task_quick_status' task.pk %}">
+                {% csrf_token %}
+                <input type="hidden" name="status" value="IN_PROGRESS">
+                <button type="submit" class="btn btn-sm btn-ghost">&rarr; Progress</button>
+              </form>
+              {% endif %}
+            {% elif task.status == 'IN_PROGRESS' %}
+              {% if task.claimed_by == request.user %}
+              <form method="POST" action="{% url 'task_status_action' task.pk %}">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="review">
+                <button type="submit" class="btn btn-sm">Submit Review</button>
+              </form>
+              {% else %}
+              <form method="POST" action="{% url 'task_quick_status' task.pk %}">
+                {% csrf_token %}
+                <input type="hidden" name="status" value="IN_REVIEW">
+                <button type="submit" class="btn btn-sm btn-ghost">&rarr; Review</button>
+              </form>
+              {% endif %}
+            {% elif task.status == 'IN_REVIEW' %}
+              <button type="button" class="btn btn-sm" data-open-drawer="tpl-task-{{ task.pk }}">Review &amp; Sign-off</button>
+            {% elif task.status == 'COMPLETED' %}
+              <span class="flag flag-accent">&check; Approved</span>
+            {% endif %}
+          </div>
+        </article>
+        {% empty %}
+        <div class="kanban-empty faint">
+          <span>No tasks</span>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+{# ========================================================================= #}
+{# VIEW 2: BACKLOGS & SPRINTS (SCRUM ITERATIONS)                             #}
+{# ========================================================================= #}

@@ -16,6 +16,9 @@
   <link rel="stylesheet" href="{% static 'css/tokens.css' %}">
   <link rel="stylesheet" href="{% static 'css/base.css' %}">
   <link rel="stylesheet" href="{% static 'css/components.css' %}">
+  <link rel="stylesheet" href="{% static 'css/overlays.css' %}">
+  <link rel="stylesheet" href="{% static 'css/board-views.css' %}">
+  <link rel="stylesheet" href="{% static 'css/schedule-views.css' %}">
   <link rel="stylesheet" href="{% static 'css/pages.css' %}">
   <link rel="stylesheet" href="{% static 'css/solarpunk.css' %}">
   {% block head_extra %}{% endblock %}
@@ -188,6 +191,7 @@
   </dialog>
 
   <script src="{% static 'js/ui.js' %}" defer></script>
+  <script src="{% static 'js/ui-interactions.js' %}" defer></script>
   {% block scripts %}{% endblock %}
 </body>
 </html>

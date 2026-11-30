@@ -1,0 +1,117 @@
+{% if current_view == 'timeline' %}
+<section class="work-view-container timeline-view" aria-label="Visual Timelines and Milestone Roadmaps">
+  <header class="work-view-header">
+    <div>
+      <h2 class="work-view-title">Project Roadmap &amp; Schedule</h2>
+      <p class="work-view-sub">Interactive Gantt roadmap mapping target release dates, Stage-Gate milestones, and sprint durations.</p>
+    </div>
+    <div class="timeline-legend mono text-xs">
+      <span class="legend-item"><span class="legend-dot" style="background: var(--neon-cyan)"></span> Today</span>
+      <span class="legend-item"><span class="legend-dot" style="background: var(--solar-gold)"></span> Milestone</span>
+      <span class="legend-item"><span class="legend-dot" style="background: var(--accent-subtle)"></span> Sprint</span>
+    </div>
+  </header>
+
+  <div class="timeline-scroll-wrap">
+    <div class="timeline-board">
+
+      {# --- Timeline Header with Dates --- #}
+      <div class="timeline-head-row">
+        <div class="timeline-label-col">
+          <span class="mono text-xs">Delivery Track</span>
+        </div>
+        <div class="timeline-track-col">
+          <div class="timeline-dates-grid">
+            {% for d in work_views.timeline_days %}
+            <div class="timeline-day-col{% if d.is_today %} is-today{% endif %}{% if d.is_weekend %} is-weekend{% endif %}">
+              <span class="day-name mono">{{ d.day_name|slice:":1" }}</span>
+              <span class="day-num mono">{{ d.day_num }}</span>
+            </div>
+            {% endfor %}
+          </div>
+          {# Vertical Glowing Today Line #}
+          <div class="timeline-today-marker" style="left: {{ work_views.today_percent }}%;" title="Today">
+            <span class="today-tag mono">TODAY</span>
+          </div>
+        </div>
+      </div>
+
+      {# --- Stage-Gate Milestones Lane --- #}
+      <div class="timeline-lane-row timeline-lane-milestones">
+        <div class="timeline-label-col">
+          <span class="lane-title">Stage-Gate Milestones</span>
+        </div>
+        <div class="timeline-track-col">
+          <div class="milestones-track">
+            {% for m in work_views.timeline_gates %}
+            <div class="milestone-node{% if m.gate.is_passed %} is-passed{% elif m.gate.is_unlocked %} is-unlocked{% else %} is-locked{% endif %}"
+                 style="left: {{ m.percent }}%;"
+                 title="Gate {{ m.gate.order }}: {{ m.gate.name }} (Target: {{ m.date|date:'M j' }})">
+              <div class="milestone-diamond">
+                <svg class="ico ico-sm" aria-hidden="true">
+                  {% if m.gate.is_passed %}<use href="#i-check"/>{% elif m.gate.is_unlocked %}<use href="#i-mark"/>{% else %}<use href="#i-lock"/>{% endif %}
+                </svg>
+              </div>
+              <span class="milestone-label mono">G{{ m.gate.order }} &bull; {{ m.date|date:"M j" }}</span>
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+
+      {# --- Sprint Iterations Lane --- #}
+      {% if work_views.timeline_sprints %}
+      <div class="timeline-lane-row timeline-lane-sprints">
+        <div class="timeline-label-col">
+          <span class="lane-title">Sprint Cycles</span>
+        </div>
+        <div class="timeline-track-col">
+          <div class="sprints-track">
+            {% for s in work_views.timeline_sprints %}
+            <div class="timeline-sprint-bar{% if s.sprint.is_active %} is-active{% endif %}"
+                 style="left: {{ s.left }}%; width: {{ s.width }}%;"
+                 title="{{ s.sprint.name }}">
+              <span class="sprint-bar-title mono">{{ s.sprint.name }}</span>
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+      {% endif %}
+
+      {# --- Tasks Gantt Schedule Lanes --- #}
+      <div class="timeline-tasks-lane-wrap">
+        {% for item in work_views.timeline_tasks %}
+        <div class="timeline-lane-row timeline-task-row">
+          <div class="timeline-label-col">
+            <button type="button" class="timeline-task-btn" data-open-drawer="tpl-task-{{ item.task.pk }}">
+              <span class="gate-pill">G{{ item.task.gate.order }}</span>
+              <span class="timeline-task-title" title="{{ item.task.title }}">{{ item.task.title }}</span>
+              <span class="mono text-xs faint">{{ item.task.effort_points }}p</span>
+            </button>
+          </div>
+          <div class="timeline-track-col">
+            <div class="timeline-gantt-bar-wrap">
+              <div class="gantt-bar status-{{ item.task.status|lower }}{% if item.task.is_blocked %} is-blocked{% endif %}"
+                   style="left: {{ item.left }}%; width: {{ item.width }}%;"
+                   data-open-drawer="tpl-task-{{ item.task.pk }}"
+                   role="button"
+                   tabindex="0"
+                   title="{{ item.task.title }} | {{ item.start_date|date:'M j' }} &ndash; {{ item.end_date|date:'M j' }} | {{ item.task.get_status_display }}">
+                <div class="gantt-bar-fill" style="width: {{ item.progress }}%;"></div>
+                <span class="gantt-bar-text mono">{{ item.task.title }}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+
+    </div>
+  </div>
+</section>
+{% endif %}
+
+{# ========================================================================= #}
+{# VIEW 4: CALENDAR VIEW                                                    #}
+{# ========================================================================= #}
