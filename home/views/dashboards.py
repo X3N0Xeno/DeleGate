@@ -28,11 +28,6 @@ def _resolve_workspace_scope(request, manage_only=False):
 
     project_getter = get_manageable_projects if manage_only else get_viewable_projects
     projects = list(project_getter(request.user, grove=active_grove).order_by('-created_at'))
-    if not projects and active_grove is not None:
-        # Fallback if user manages/views a project in another Grove
-        projects = list(project_getter(request.user).order_by('-created_at'))
-        if projects and projects[0].grove:
-            active_grove = projects[0].grove
 
     if active_grove:
         request.session['dg_grove_id'] = active_grove.pk
@@ -45,6 +40,11 @@ def _resolve_workspace_scope(request, manage_only=False):
 @login_required
 def home_view(request):
     ensure_starter_project(request.user)
+    groves = list(get_user_groves(request.user))
+    grove_id = request.GET.get('grove') or request.session.get('dg_grove_id')
+    active_grove = next((g for g in groves if str(g.pk) == str(grove_id)), groves[0] if groves else None)
+    if active_grove and (is_grove_admin(request.user, active_grove) or get_manageable_projects(request.user, grove=active_grove).exists()):
+        return redirect('assigner_dashboard')
     return redirect(workspace_url_name(request.user))
 
 
@@ -168,12 +168,11 @@ def claimant_dashboard(request):
 @login_required
 def assigner_dashboard(request):
     ensure_starter_project(request.user)
-    if not has_any_management_role(request.user):
-        messages.error(request, 'Gate Hub is restricted to Grove Admins and Project Managers.')
-        return redirect('claimant_dashboard')
-
     groves, active_grove, projects, project = _resolve_workspace_scope(request, manage_only=True)
     is_admin = is_grove_admin(request.user, active_grove)
+    if not (is_admin or projects):
+        messages.error(request, 'Gate Hub is restricted to Grove Admins and Project Managers.')
+        return redirect('claimant_dashboard')
 
     if not project:
         return render(request, 'home/assigner_dashboard.html', {
