@@ -9,7 +9,9 @@ from home.services import (
     add_grove_member,
     assign_project_member,
     create_grove,
+    get_manageable_projects,
     get_user_groves,
+    is_grove_admin,
     remove_project_member,
 )
 
@@ -20,6 +22,9 @@ def switch_grove(request):
     grove = get_user_groves(request.user).filter(pk=grove_id).first()
     if grove:
         request.session['dg_grove_id'] = grove.pk
+        if is_grove_admin(request.user, grove) or get_manageable_projects(request.user, grove=grove).exists():
+            return redirect('assigner_dashboard')
+        return redirect('claimant_dashboard')
     return redirect(request.META.get('HTTP_REFERER') or 'home')
 
 

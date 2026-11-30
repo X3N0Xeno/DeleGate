@@ -14,13 +14,14 @@ def get_user_groves(user):
 def is_grove_admin(user, grove):
     if not user or not user.is_authenticated or grove is None:
         return False
-    if grove.created_by_id == user.id:
+    if user.is_superuser or user.is_staff:
         return True
     return GroveMembership.objects.filter(
         grove=grove,
         user=user,
         role=GroveMembership.ROLE_ADMIN,
     ).exists()
+
 
 
 def get_viewable_projects(user, grove=None):

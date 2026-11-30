@@ -12,7 +12,9 @@
   </header>
   <div class="sheet-actions">
     <a href="{% url 'claimant_dashboard' %}" class="btn">Open work</a>
+    {% if ui_can_access_gate_hub %}
     <a href="{% url 'assigner_dashboard' %}" class="btn btn-quiet">Gate hub</a>
+    {% endif %}
   </div>
 </div>
 {% endblock %}

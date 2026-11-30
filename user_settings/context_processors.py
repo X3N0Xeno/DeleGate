@@ -1,7 +1,7 @@
 """Template context shared by every page: saved theme, density, active Grove, and RBAC workspace."""
 from django.urls import reverse
 
-from home.services import get_user_groves, has_any_management_role
+from home.services import get_manageable_projects, get_user_groves, is_grove_admin
 from .models import UserSettings
 
 DEFAULT_THEME = 'aether'
@@ -19,6 +19,7 @@ def ui(request):
         'ui_workspace': None,
         'ui_groves': [],
         'ui_active_grove': None,
+        'ui_can_access_gate_hub': False,
     }
     if user is None or not user.is_authenticated:
         return ctx
@@ -26,7 +27,10 @@ def ui(request):
     session = getattr(request, 'session', None)
     prefs = session.get('dg_prefs') if session else None
     if prefs is None:
-        prefs = UserSettings.objects.filter(user=user).values('theme', 'compact_view').first() or {'theme': DEFAULT_THEME, 'compact_view': False}
+        prefs = (
+            UserSettings.objects.filter(user=user).values('theme', 'compact_view').first()
+            or {'theme': DEFAULT_THEME, 'compact_view': False}
+        )
         if session is not None:
             session['dg_prefs'] = prefs
 
@@ -39,7 +43,15 @@ def ui(request):
     ctx['ui_groves'] = groves
     ctx['ui_active_grove'] = active_grove
 
-    can_manage = has_any_management_role(user)
+    can_manage = bool(
+        active_grove is not None
+        and (
+            is_grove_admin(user, active_grove)
+            or get_manageable_projects(user, grove=active_grove).exists()
+        )
+    )
+    ctx['ui_can_access_gate_hub'] = can_manage
+
     match = getattr(request, 'resolver_match', None)
     viewing = match.url_name if match else ''
 
