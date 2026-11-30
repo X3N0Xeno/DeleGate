@@ -1,7 +1,7 @@
-"""Template context shared by every page: saved theme, density and the user's workspace."""
+"""Template context shared by every page: saved theme, density, active Grove, and RBAC workspace."""
 from django.urls import reverse
 
-from user_profile.models import Profile
+from home.services import get_user_groves, has_any_management_role
 from .models import UserSettings
 
 DEFAULT_THEME = 'aether'
@@ -13,7 +13,13 @@ _WORKSPACES = {
 
 def ui(request):
     user = getattr(request, 'user', None)
-    ctx = {'ui_theme': DEFAULT_THEME, 'ui_compact': False, 'ui_workspace': None}
+    ctx = {
+        'ui_theme': DEFAULT_THEME,
+        'ui_compact': False,
+        'ui_workspace': None,
+        'ui_groves': [],
+        'ui_active_grove': None,
+    }
     if user is None or not user.is_authenticated:
         return ctx
 
@@ -27,19 +33,28 @@ def ui(request):
     ctx['ui_theme'] = prefs.get('theme') or DEFAULT_THEME
     ctx['ui_compact'] = prefs.get('compact_view', False)
 
-    role = session.get('dg_role') if session else None
-    if role is None:
-        role = Profile.objects.filter(user=user).values_list('preferred_role', flat=True).first() or 'CLAIMANT'
-        if session is not None:
-            session['dg_role'] = role
-    # The workspace being viewed wins over the default, so the role switch
-    # shows exactly one workspace entry at a time.
+    groves = list(get_user_groves(user))
+    grove_id = request.GET.get('grove') or (session.get('dg_grove_id') if session else None)
+    active_grove = next((g for g in groves if str(g.pk) == str(grove_id)), groves[0] if groves else None)
+    ctx['ui_groves'] = groves
+    ctx['ui_active_grove'] = active_grove
+
+    can_manage = has_any_management_role(user)
     match = getattr(request, 'resolver_match', None)
     viewing = match.url_name if match else ''
-    for key, (url_name, _label) in _WORKSPACES.items():
-        if viewing == url_name:
-            role = key
-    other = 'ASSIGNER' if role == 'CLAIMANT' else 'CLAIMANT'
+
+    if not can_manage:
+        ctx['ui_workspace'] = {
+            'role': 'CLAIMANT',
+            'url_name': 'claimant_dashboard',
+            'label': 'Open work',
+            'url': reverse('claimant_dashboard'),
+            'can_switch': False,
+        }
+        return ctx
+
+    role = 'CLAIMANT' if viewing == 'claimant_dashboard' else 'ASSIGNER'
+    other = 'CLAIMANT' if role == 'ASSIGNER' else 'ASSIGNER'
     ctx['ui_workspace'] = {
         'role': role,
         'url_name': _WORKSPACES[role][0],
@@ -48,5 +63,6 @@ def ui(request):
         'other_url': reverse(_WORKSPACES[other][0]),
         'other_label': _WORKSPACES[other][1],
         'other_role': other,
+        'can_switch': True,
     }
     return ctx

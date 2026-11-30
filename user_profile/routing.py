@@ -1,7 +1,7 @@
-"""Role routing: one place that decides which workspace a user lands in."""
+"""Role routing: decides default dashboard from actual Grove/Project RBAC permissions."""
 from django.urls import reverse
 
-from .models import Profile
+from home.services import has_any_management_role
 
 WORKSPACE_URL_NAMES = {
     'CLAIMANT': 'claimant_dashboard',
@@ -11,9 +11,9 @@ VALID_ROLES = tuple(WORKSPACE_URL_NAMES)
 
 
 def workspace_url_name(user):
-    """URL name of the dashboard for the user's preferred role."""
-    profile, _ = Profile.objects.get_or_create(user=user)
-    return WORKSPACE_URL_NAMES.get(profile.preferred_role, 'claimant_dashboard')
+    if has_any_management_role(user):
+        return 'assigner_dashboard'
+    return 'claimant_dashboard'
 
 
 def workspace_url(user):
