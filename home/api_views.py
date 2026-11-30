@@ -29,11 +29,17 @@ def api_pool_tasks(request):
 
     viewable_projects = get_viewable_projects(user)
     project_id = request.GET.get('project')
-    project = viewable_projects.filter(pk=project_id).first() if project_id else (
-        viewable_projects.filter(tasks__isnull=False).distinct().first() or viewable_projects.first()
-    )
-    if not project:
-        return JsonResponse({'status': 'ok', 'count': 0, 'project': None, 'tasks': []})
+    if project_id:
+        project = viewable_projects.filter(pk=project_id).first()
+        if not project:
+            return JsonResponse(
+                {'status': 'error', 'message': 'Project not found or access denied.'},
+                status=403,
+            )
+    else:
+        project = viewable_projects.filter(tasks__isnull=False).distinct().first() or viewable_projects.first()
+        if not project:
+            return JsonResponse({'status': 'ok', 'count': 0, 'project': None, 'tasks': []})
 
     unlocked_gates_subquery = StageGate.objects.filter(project=project, is_unlocked=True).values('id')
     tasks_qs = (
