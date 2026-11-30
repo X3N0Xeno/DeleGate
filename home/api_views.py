@@ -76,7 +76,7 @@ def api_mine_task(request, task_id):
 
     with transaction.atomic():
         try:
-            task = DelegationTask.objects.select_for_update().select_related('project', 'gate').get(pk=task_id)
+            task = DelegationTask.objects.select_for_update(of=('self',)).select_related('project', 'gate').get(pk=task_id)
         except DelegationTask.DoesNotExist:
             return JsonResponse({'status': 'error', 'message': f'Task #{task_id} not found.'}, status=404)
 
@@ -122,7 +122,7 @@ def api_pass_gate(request, gate_id):
 
     with transaction.atomic():
         try:
-            gate = StageGate.objects.select_for_update().select_related('project').get(pk=gate_id)
+            gate = StageGate.objects.select_for_update(of=('self',)).select_related('project').get(pk=gate_id)
         except StageGate.DoesNotExist:
             return JsonResponse({'status': 'error', 'message': f'StageGate #{gate_id} not found.'}, status=404)
 

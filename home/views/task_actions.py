@@ -13,7 +13,7 @@ from home.services import can_manage_project, can_view_project
 @require_POST
 def mine_task(request, pk):
     with transaction.atomic():
-        task = get_object_or_404(DelegationTask.objects.select_for_update(), pk=pk)
+        task = get_object_or_404(DelegationTask.objects.select_for_update(of=('self',)), pk=pk)
 
         if not can_view_project(request.user, task.project):
             messages.error(request, 'You are not assigned to this project.')
