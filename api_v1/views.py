@@ -800,8 +800,31 @@ def project_add_gate(request, project_id):
     return success(serialize_gate(gate), status=201)
 
 
-@api_endpoint(['POST'], json_body=True)
+@api_endpoint(['GET', 'POST'], json_body=True)
 def project_add_sprint(request, project_id):
+    if request.method == 'GET':
+        project = _accessible_project(request.user, project_id)
+        if project is None:
+            return failure('Project not found.', 404)
+        sprints = Sprint.objects.filter(project=project).order_by(
+            '-is_active',
+            'start_date',
+            'name',
+            'pk',
+        )
+        return success([
+            {
+                'id': sprint.pk,
+                'project_id': sprint.project_id,
+                'name': sprint.name,
+                'goal': sprint.goal,
+                'start_date': sprint.start_date.isoformat() if sprint.start_date else None,
+                'end_date': sprint.end_date.isoformat() if sprint.end_date else None,
+                'is_active': sprint.is_active,
+            }
+            for sprint in sprints
+        ])
+
     project = _manager_project(request.user, project_id)
     if project is None:
         return failure('Project not found or access denied.', 404)
@@ -892,6 +915,7 @@ def project_board(request, project_id):
         'gates': [
             {
                 **serialize_gate(gate),
+                'exit_criteria': gate.exit_criteria,
                 'task_count': gate.task_count,
                 'completed_count': gate.completed_count,
                 'dependencies': [],

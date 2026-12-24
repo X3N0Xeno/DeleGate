@@ -14,6 +14,7 @@ from home.models import (
     Project,
     ProjectMembership,
     StageGate,
+    Sprint,
     TaskLink,
 )
 from user_profile.models import Profile
@@ -621,3 +622,70 @@ class APIv1Tests(TestCase):
         self.assertEqual(schedule_small, schedule_large)
         self.assertLessEqual(board_large, 12)
         self.assertLessEqual(schedule_large, 12)
+
+    def test_board_gate_includes_exit_criteria(self):
+        self.gate.exit_criteria = 'All milestones are complete.'
+        self.gate.save(update_fields=['exit_criteria'])
+
+        response = self.client.get(
+            self.url('project_board', project_id=self.project.pk),
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.json()['data']['gates'][0]['exit_criteria'],
+            'All milestones are complete.',
+        )
+
+    def test_project_sprints_are_listed_for_members_and_hidden_from_outsiders(self):
+        later = Sprint.objects.create(
+            project=self.project,
+            name='Later sprint',
+            start_date=timezone.localdate() + timedelta(days=14),
+            is_active=False,
+        )
+        active = Sprint.objects.create(
+            project=self.project,
+            name='Current sprint',
+            start_date=timezone.localdate(),
+            is_active=True,
+        )
+
+        response = self.client.get(
+            self.url('project_add_sprint', project_id=self.project.pk),
+        )
+        outsider_client = Client()
+        outsider_client.force_login(self.other_user)
+        outsider_response = outsider_client.get(
+            self.url('project_add_sprint', project_id=self.project.pk),
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {
+            'ok': True,
+            'data': [
+                {
+                    'id': active.pk,
+                    'project_id': self.project.pk,
+                    'name': 'Current sprint',
+                    'goal': '',
+                    'start_date': active.start_date.isoformat(),
+                    'end_date': None,
+                    'is_active': True,
+                },
+                {
+                    'id': later.pk,
+                    'project_id': self.project.pk,
+                    'name': 'Later sprint',
+                    'goal': '',
+                    'start_date': later.start_date.isoformat(),
+                    'end_date': None,
+                    'is_active': False,
+                },
+            ],
+        })
+        self.assertEqual(outsider_response.status_code, 404)
+        self.assertEqual(outsider_response.json(), {
+            'ok': False,
+            'error': 'Project not found.',
+        })
