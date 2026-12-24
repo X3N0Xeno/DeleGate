@@ -5,6 +5,7 @@ from django.shortcuts import redirect
 
 urlpatterns = [
     path('admin/', admin.site.urls),
+    path('api/v1/', include('api_v1.urls')),
     path('', lambda request: redirect('login')),
     path('login/', include('login.urls')),
     path('register/', include('register.urls')),

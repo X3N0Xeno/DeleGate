@@ -233,21 +233,21 @@ class TaskMutationAuthorizationTests(TestCase):
         self.assertEqual(response.status_code, 403)
         self.assertTrue(TaskLink.objects.filter(pk=self.link.pk).exists())
 
-    def test_non_owner_member_cannot_add_comments_or_links(self):
+    def test_project_member_can_comment_but_cannot_add_links(self):
         self.client.force_login(self.member)
 
         comment_response = self.client.post(
             reverse('task_add_comment', kwargs={'pk': self.task.pk}),
-            {'body': 'Unauthorized comment'},
+            {'body': 'Project collaboration comment'},
         )
         link_response = self.client.post(
             reverse('task_add_link', kwargs={'pk': self.task.pk}),
             {'url': 'https://example.test/unauthorized'},
         )
 
-        self.assertEqual(comment_response.status_code, 403)
+        self.assertEqual(comment_response.status_code, 302)
         self.assertEqual(link_response.status_code, 403)
-        self.assertEqual(self.task.comments.count(), 0)
+        self.assertEqual(self.task.comments.count(), 1)
         self.assertEqual(self.task.links.count(), 1)
 
     def test_gate_locked_task_cannot_be_activated(self):

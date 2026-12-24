@@ -7,6 +7,7 @@ from .grove_service import (
 )
 from .permissions import (
     can_manage_project,
+    can_mutate_task,
     can_view_project,
     get_manageable_projects,
     get_project_role_label,
@@ -16,4 +17,10 @@ from .permissions import (
     is_grove_admin,
 )
 from .starter_service import ensure_starter_project
+from .task_workflow import (
+    ACTIVE_TASK_STATUSES,
+    TaskWorkflowError,
+    claim_task,
+    set_task_status,
+)
 from .work_views import get_work_views_context

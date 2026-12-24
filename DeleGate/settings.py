@@ -66,6 +66,7 @@ MIDDLEWARE = [
 ]
 
 ROOT_URLCONF = 'DeleGate.urls'
+CSRF_FAILURE_VIEW = 'api_v1.common.csrf_failure'
 
 TEMPLATES = [
     {
