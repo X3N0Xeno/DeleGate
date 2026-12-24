@@ -314,7 +314,7 @@ body.cursor-is-text .cursor-dot {
 .sun-menu[open] > summary .ico-sun { transform: none; }
 .sun-panel {
   min-width: 270px; padding: 16px;
-  background: color-mix(in srgb, var(--surface) 90%, transparent);
+  background: var(--surface);
   -webkit-backdrop-filter: blur(20px) saturate(1.4);
   backdrop-filter: blur(20px) saturate(1.4);
   border: 1px solid color-mix(in srgb, var(--line) 70%, var(--accent));

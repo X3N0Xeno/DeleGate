@@ -363,6 +363,7 @@
   width: 244px; padding: 6px;
   border: 1px solid var(--line); border-radius: var(--r-lg);
   background: var(--surface);
+  isolation: isolate;
   box-shadow: 0 18px 40px -26px color-mix(in srgb, var(--ink) 60%, transparent);
 }
 .menu-who { padding: 8px 10px 10px; border-bottom: 1px solid var(--line); margin-bottom: 6px; }

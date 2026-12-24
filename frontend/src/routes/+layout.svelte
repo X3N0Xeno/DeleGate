@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { afterNavigate } from '$app/navigation';
 	import { onMount, type Snippet } from 'svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
@@ -34,6 +35,73 @@
 		if (path.startsWith('/profile')) return 'Profile';
 		if (path.startsWith('/settings')) return 'Settings';
 		return 'Workspace';
+	});
+
+	onMount(() => {
+		const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+		const finePointer = window.matchMedia('(hover: hover)').matches;
+		if (reduceMotion || !finePointer) return;
+
+		const root = document.documentElement;
+		const body = document.body;
+		let rafId = 0;
+		let mouseX = -1000;
+		let mouseY = -1000;
+
+		const updateGlow = () => {
+			root.style.setProperty('--cursor-x', `${mouseX}px`);
+			root.style.setProperty('--cursor-y', `${mouseY}px`);
+			rafId = 0;
+		};
+
+		const clearCursorState = () => {
+			body.classList.remove('has-cursor', 'cursor-is-hover', 'cursor-is-text', 'cursor-is-down');
+		};
+
+		const onPointerMove = (event: PointerEvent) => {
+			if (event.pointerType === 'touch') return;
+			mouseX = event.clientX;
+			mouseY = event.clientY;
+			body.classList.add('has-cursor');
+			const dot = document.getElementById('cursor-dot');
+			if (dot) dot.style.transform = `translate3d(${mouseX}px, ${mouseY}px, 0)`;
+
+			const target = event.target instanceof Element ? event.target : null;
+			const isTextInput = !!target?.matches(
+				'input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]), textarea, [contenteditable]'
+			);
+			const isInteractive =
+				!isTextInput &&
+				!!target?.closest(
+					'a, button, [role="button"], [role="radio"], summary, label, input[type="checkbox"], input[type="radio"], select, .pill, .gate-pill, .seg-opt, .row-title, [data-open-drawer], [data-drawer-close], [data-copy-link]'
+				);
+
+			body.classList.toggle('cursor-is-text', isTextInput);
+			body.classList.toggle('cursor-is-hover', isInteractive);
+			if (!rafId) rafId = window.requestAnimationFrame(updateGlow);
+		};
+		const onPointerDown = (event: PointerEvent) => {
+			if (event.pointerType !== 'touch') body.classList.add('cursor-is-down');
+		};
+		const onPointerUp = () => body.classList.remove('cursor-is-down');
+
+		window.addEventListener('pointermove', onPointerMove, { passive: true });
+		window.addEventListener('pointerdown', onPointerDown, { passive: true });
+		window.addEventListener('pointerup', onPointerUp, { passive: true });
+		document.addEventListener('pointerleave', clearCursorState);
+
+		return () => {
+			if (rafId) window.cancelAnimationFrame(rafId);
+			window.removeEventListener('pointermove', onPointerMove);
+			window.removeEventListener('pointerdown', onPointerDown);
+			window.removeEventListener('pointerup', onPointerUp);
+			document.removeEventListener('pointerleave', clearCursorState);
+			clearCursorState();
+		};
+	});
+
+	afterNavigate(() => {
+		document.body.classList.remove('cursor-is-hover', 'cursor-is-text', 'cursor-is-down');
 	});
 
 	onMount(async () => {
@@ -107,6 +175,8 @@
 </svelte:head>
 
 <IconSprite />
+<div class="cursor-glow" aria-hidden="true"></div>
+<div class="cursor-dot" id="cursor-dot" aria-hidden="true"></div>
 <a class="skip" href="#main">Skip to content</a>
 
 {#if isPublicPath}
