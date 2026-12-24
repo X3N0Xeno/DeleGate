@@ -25,11 +25,11 @@
       <div class="setting-body">
         <div class="themes" role="radiogroup" aria-label="Theme" data-theme-url="{% url 'user_settings:set_theme' %}">
           {% for value, label in theme_choices %}
-          <button type="button" class="theme-opt" role="radio" data-swatch="{{ value }}" data-theme-set="{{ value }}" aria-checked="{% if ui_theme == value %}true{% else %}false{% endif %}">
+          <button type="button" class="theme-opt" role="radio" data-swatch="{{ value }}" data-theme-set="{{ value }}" aria-checked="{% if settings.theme == value %}true{% else %}false{% endif %}">
             <span class="theme-strip" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
             <span>
               <strong>{{ label }}</strong>
-              <small>{% if value == 'aether' %}Ivory, lush emerald botanical &amp; brass{% elif value == 'terrace' %}Desert sand, burnt terracotta &amp; espresso{% else %}Glacial mist, electric cyan &amp; abyssal navy{% endif %}</small>
+              <small>{% if value == 'aether' %}Ivory, lush emerald botanical &amp; brass{% elif value == 'terrace' %}Desert sand, burnt terracotta &amp; espresso{% elif value == 'mist' %}Glacial mist, electric cyan &amp; abyssal navy{% endif %}</small>
             </span>
           </button>
           {% endfor %}
@@ -41,18 +41,16 @@
           <span class="hint" data-sun-detail>Following your local sun. Pick a time to preview it. This is saved in this browser only.</span>
         </div>
 
-        {% for field_name, field_label, field_desc, field_val in toggles %}{% if field_name == 'compact_view' %}
         <div class="toggle-row">
           <div>
-            <strong>{{ field_label }}</strong>
-            <span class="hint">{{ field_desc }}</span>
+            <strong>Compact rows</strong>
+            <span class="hint">Tighter spacing in task lists</span>
           </div>
           <label class="switch">
-            <input type="checkbox" name="{{ field_name }}" data-density-toggle{% if field_val %} checked{% endif %} aria-label="{{ field_label }}">
+            <input type="checkbox" name="compact_view" data-density-toggle{% if compact_view %} checked{% endif %} aria-label="Compact rows">
             <span class="switch-track"></span>
           </label>
         </div>
-        {% endif %}{% endfor %}
       </div>
     </section>
 
@@ -79,7 +77,7 @@
         <p class="setting-desc">Choose what reaches your inbox.</p>
       </div>
       <div class="setting-body">
-        {% for field_name, field_label, field_desc, field_val in toggles %}{% if field_name != 'compact_view' %}
+        {% for field_name, field_label, field_desc, field_val in notification_toggles %}
         <div class="toggle-row">
           <div>
             <strong>{{ field_label }}</strong>
@@ -90,7 +88,7 @@
             <span class="switch-track"></span>
           </label>
         </div>
-        {% endif %}{% endfor %}
+        {% endfor %}
       </div>
     </section>
 
@@ -112,7 +110,7 @@
         <div class="field">
           <label for="current_password">Current password</label>
           <div class="pw">
-            <input class="input" type="password" name="current_password" id="current_password" autocomplete="current-password">
+            <input class="input" type="password" name="current_password" id="current_password" autocomplete="current-password" required>
             <button type="button" class="icon-btn" data-toggle-password="current_password" aria-label="Show password" aria-pressed="false">
               <svg class="ico" aria-hidden="true"><use href="#i-eye"/></svg>
               <svg class="ico" aria-hidden="true" hidden><use href="#i-eyeoff"/></svg>
@@ -122,7 +120,7 @@
         <div class="field">
           <label for="new_password">New password</label>
           <div class="pw">
-            <input class="input" type="password" name="new_password" id="new_password" autocomplete="new-password">
+            <input class="input" type="password" name="new_password" id="new_password" autocomplete="new-password" minlength="8" required>
             <button type="button" class="icon-btn" data-toggle-password="new_password" aria-label="Show password" aria-pressed="false">
               <svg class="ico" aria-hidden="true"><use href="#i-eye"/></svg>
               <svg class="ico" aria-hidden="true" hidden><use href="#i-eyeoff"/></svg>
@@ -132,7 +130,7 @@
         <div class="field">
           <label for="confirm_password">Confirm new password</label>
           <div class="pw">
-            <input class="input" type="password" name="confirm_password" id="confirm_password" autocomplete="new-password">
+            <input class="input" type="password" name="confirm_password" id="confirm_password" autocomplete="new-password" minlength="8" required>
             <button type="button" class="icon-btn" data-toggle-password="confirm_password" aria-label="Show password" aria-pressed="false">
               <svg class="ico" aria-hidden="true"><use href="#i-eye"/></svg>
               <svg class="ico" aria-hidden="true" hidden><use href="#i-eyeoff"/></svg>

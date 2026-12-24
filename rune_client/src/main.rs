@@ -80,12 +80,22 @@ fn print_banner() {
     println!("{}", "================================================================".green());
 }
 
-async fn fetch_status(base_url: &str) -> Result<(), Box<dyn std::error::Error>> {
+fn api_token_from_env() -> Result<String, Box<dyn std::error::Error>> {
+    env::var("DELEGATE_API_TOKEN").map_err(|_| {
+        "DELEGATE_API_TOKEN is required; create one with `python manage.py create_api_token <username>`."
+            .into()
+    })
+}
+
+async fn fetch_status(
+    base_url: &str,
+    api_token: &str,
+) -> Result<(), Box<dyn std::error::Error>> {
     let url = format!("{}/home/api/pool/", base_url.trim_end_matches('/'));
     println!("Connecting to {} ...", url.dimmed());
 
     let client = reqwest::Client::new();
-    let res = client.get(&url).send().await?;
+    let res = client.get(&url).bearer_auth(api_token).send().await?;
 
     if !res.status().is_success() {
         eprintln!("{} Failed to fetch pool (HTTP {})", "ERROR:".red().bold(), res.status());
@@ -143,14 +153,18 @@ async fn fetch_status(base_url: &str) -> Result<(), Box<dyn std::error::Error>> 
     Ok(())
 }
 
-async fn mine_task(base_url: &str, task_id: u32) -> Result<(), Box<dyn std::error::Error>> {
+async fn mine_task(
+    base_url: &str,
+    api_token: &str,
+    task_id: u32,
+) -> Result<(), Box<dyn std::error::Error>> {
     let url = format!("{}/home/api/tasks/{}/mine/", base_url.trim_end_matches('/'), task_id);
     println!("Acquiring task #{} from {} ...", task_id, url.dimmed());
 
     let client = reqwest::Client::new();
     let res = client
         .post(&url)
-        .header("X-User", env::var("DELEGATE_USER").unwrap_or_else(|_| "admin".to_string()))
+        .bearer_auth(api_token)
         .send()
         .await?;
 
@@ -174,14 +188,18 @@ async fn mine_task(base_url: &str, task_id: u32) -> Result<(), Box<dyn std::erro
     Ok(())
 }
 
-async fn pass_gate(base_url: &str, gate_id: u32) -> Result<(), Box<dyn std::error::Error>> {
+async fn pass_gate(
+    base_url: &str,
+    api_token: &str,
+    gate_id: u32,
+) -> Result<(), Box<dyn std::error::Error>> {
     let url = format!("{}/home/api/gates/{}/pass/", base_url.trim_end_matches('/'), gate_id);
     println!("Approving StageGate #{} at {} ...", gate_id, url.dimmed());
 
     let client = reqwest::Client::new();
     let res = client
         .post(&url)
-        .header("X-User", env::var("DELEGATE_USER").unwrap_or_else(|_| "admin".to_string()))
+        .bearer_auth(api_token)
         .send()
         .await?;
 
@@ -209,18 +227,19 @@ async fn pass_gate(base_url: &str, gate_id: u32) -> Result<(), Box<dyn std::erro
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let cli = Cli::parse();
     let base_url = env::var("DELEGATE_SERVER_URL").unwrap_or(cli.server);
+    let api_token = api_token_from_env()?;
 
     print_banner();
 
     match cli.command {
         Some(Commands::Mine { task_id }) => {
-            mine_task(&base_url, task_id).await?;
+            mine_task(&base_url, &api_token, task_id).await?;
         }
         Some(Commands::PassGate { gate_id }) => {
-            pass_gate(&base_url, gate_id).await?;
+            pass_gate(&base_url, &api_token, gate_id).await?;
         }
         Some(Commands::Status) | None => {
-            fetch_status(&base_url).await?;
+            fetch_status(&base_url, &api_token).await?;
         }
     }
 

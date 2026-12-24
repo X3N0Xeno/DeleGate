@@ -9,3 +9,12 @@ BANZON_FINAL_PROJECT/
 *.zip
 .agents/
 skills-lock.json
+.venv/
+.venv-workers/
+python_modules/
+.env*
+!.env.example
+*.bak
+
+codebase_dump*.txt
+dump_part_*.txt

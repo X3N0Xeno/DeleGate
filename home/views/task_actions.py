@@ -1,6 +1,8 @@
 from django.contrib import messages
+from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
+from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.utils import timezone
 from django.views.decorators.http import require_POST
@@ -13,6 +15,7 @@ from home.services import can_manage_project, can_view_project
 @require_POST
 def mine_task(request, pk):
     with transaction.atomic():
+        get_user_model()._default_manager.select_for_update().get(pk=request.user.pk)
         task = get_object_or_404(DelegationTask.objects.select_for_update(of=('self',)), pk=pk)
 
         if not can_view_project(request.user, task.project):
@@ -97,6 +100,9 @@ def task_manager_review(request, pk):
 
     review_action = request.POST.get('review_action')
     if review_action == 'approve':
+        if task.status != 'IN_REVIEW':
+            messages.error(request, 'Only tasks submitted for review can be approved.')
+            return redirect(request.META.get('HTTP_REFERER') or 'assigner_dashboard')
         task.status = 'COMPLETED'
         task.save()
         TaskComment.objects.create(
@@ -106,6 +112,9 @@ def task_manager_review(request, pk):
         )
         messages.success(request, f'Approved "{task.title}". It\'s marked completed.')
     elif review_action == 'return':
+        if task.status != 'IN_REVIEW':
+            messages.error(request, 'Only tasks submitted for review can be returned.')
+            return redirect(request.META.get('HTTP_REFERER') or 'assigner_dashboard')
         feedback = request.POST.get('feedback', '').strip() or 'Revisions requested by manager.'
         today = timezone.localdate()
         if task.due_date and task.due_date < today:
@@ -159,33 +168,97 @@ def task_set_sprint(request, pk):
 @login_required
 @require_POST
 def task_quick_status(request, pk):
-    task = get_object_or_404(DelegationTask, pk=pk)
-    if not can_view_project(request.user, task.project):
-        messages.error(request, 'Access denied for this project.')
-        return redirect('claimant_dashboard')
+    with transaction.atomic():
+        get_user_model()._default_manager.select_for_update().get(pk=request.user.pk)
+        try:
+            task = (
+                DelegationTask.objects.select_for_update(of=('self',))
+                .select_related('project', 'gate')
+                .get(pk=pk)
+            )
+        except DelegationTask.DoesNotExist:
+            return JsonResponse(
+                {'status': 'error', 'message': f'Task #{pk} not found.'},
+                status=404,
+            )
 
-    is_manager = can_manage_project(request.user, task.project)
-    target_status = request.POST.get('status')
-    valid_statuses = {c[0] for c in DelegationTask.STATUS_CHOICES}
+        if not can_view_project(request.user, task.project):
+            return JsonResponse(
+                {'status': 'error', 'message': 'Access denied for this project.'},
+                status=403,
+            )
 
-    if target_status in valid_statuses:
+        is_manager = can_manage_project(request.user, task.project)
+        if task.claimed_by_id != request.user.pk and not is_manager:
+            return JsonResponse(
+                {
+                    'status': 'error',
+                    'message': 'Only the assigned worker or a Project Manager can update this task.',
+                },
+                status=403,
+            )
+
+        target_status = request.POST.get('status')
+        valid_statuses = {status for status, _ in DelegationTask.STATUS_CHOICES}
+        if target_status not in valid_statuses:
+            return JsonResponse(
+                {'status': 'error', 'message': 'Invalid task status.'},
+                status=400,
+            )
         if target_status == 'COMPLETED' and not is_manager:
-            messages.error(request, 'Only a Project Manager can mark tasks completed.')
-            return redirect(request.META.get('HTTP_REFERER') or 'claimant_dashboard')
+            return JsonResponse(
+                {
+                    'status': 'error',
+                    'message': 'Only a Project Manager can mark tasks completed.',
+                },
+                status=403,
+            )
+        if target_status == 'COMPLETED' and task.status != 'IN_REVIEW':
+            return JsonResponse(
+                {
+                    'status': 'error',
+                    'message': 'Only tasks submitted for review can be completed.',
+                },
+                status=400,
+            )
+
+        active_statuses = ('CLAIMED', 'IN_PROGRESS', 'IN_REVIEW')
+        if target_status in active_statuses:
+            if not task.gate or not task.gate.is_unlocked:
+                return JsonResponse(
+                    {'status': 'error', 'message': 'Cannot activate a task in a locked gate.'},
+                    status=400,
+                )
+            if target_status == 'IN_REVIEW' and task.claimed_by_id is None:
+                return JsonResponse(
+                    {'status': 'error', 'message': 'Only a claimed task can be submitted for review.'},
+                    status=400,
+                )
+            assignee_id = task.claimed_by_id or request.user.pk
+            user_has_active_task = DelegationTask.objects.filter(
+                claimed_by_id=assignee_id,
+                status__in=active_statuses,
+            ).exclude(pk=task.pk).exists()
+            if user_has_active_task and not task.is_multiclaimable:
+                return JsonResponse(
+                    {
+                        'status': 'error',
+                        'message': 'Finish or submit your active task first.',
+                    },
+                    status=409,
+                )
+
         if target_status == 'OPEN':
             task.claimed_by = None
             task.claimed_at = None
-            task.status = 'OPEN'
-        elif target_status in ('CLAIMED', 'IN_PROGRESS'):
-            if not task.claimed_by:
-                task.claimed_by = request.user
-                task.claimed_at = timezone.now()
-            task.status = target_status
-        else:
-            task.status = target_status
+        elif target_status in ('CLAIMED', 'IN_PROGRESS') and task.claimed_by_id is None:
+            task.claimed_by = request.user
+            task.claimed_at = timezone.now()
+        task.status = target_status
         task.save()
-        messages.success(request, f'Updated "{task.title}" to {task.get_status_display()}.')
+        success_message = f'Updated "{task.title}" to {task.get_status_display()}.'
 
+    messages.success(request, success_message)
     return redirect(request.META.get('HTTP_REFERER') or 'home')
 
 

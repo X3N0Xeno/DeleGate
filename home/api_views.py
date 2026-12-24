@@ -1,32 +1,94 @@
 from django.contrib.auth.models import User
+import hashlib
+import hmac
+from functools import wraps
+
+from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.db.models import Subquery
 from django.http import JsonResponse
+from django.middleware.csrf import CsrfViewMiddleware
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods, require_POST
 
-from .models import DelegationTask, StageGate
+from .models import APIToken, DelegationTask, StageGate
 from .services import can_manage_project, can_view_project, get_viewable_projects
 
 
-def _get_api_user(request):
-    if request.user.is_authenticated:
-        return request.user
-    cli_user = request.headers.get('X-User')
-    if cli_user:
-        u = User.objects.filter(username=cli_user, is_active=True).first()
-        if u:
-            return u
+def _get_bearer_token(request):
+    authorization = request.headers.get('Authorization', '')
+    scheme, separator, credentials = authorization.partition(' ')
+    if scheme.lower() == 'bearer':
+        return credentials.strip() if separator else ''
     return None
 
 
+def _authenticate_bearer(raw_token):
+    if not raw_token:
+        return None
+
+    token_hash = hashlib.sha256(raw_token.encode('utf-8')).hexdigest()
+    matched_token = None
+    for candidate in APIToken.objects.select_related('user').all().iterator():
+        if hmac.compare_digest(candidate.token_hash, token_hash):
+            matched_token = candidate
+
+    if (
+        matched_token is None
+        or not matched_token.is_active
+        or not matched_token.user.is_active
+    ):
+        return None
+
+    matched_token.last_used_at = timezone.now()
+    matched_token.save(update_fields=['last_used_at'])
+    return matched_token
+
+
+def api_auth_required(view_func):
+    @csrf_exempt
+    @wraps(view_func)
+    def wrapped(request, *args, **kwargs):
+        bearer_token = _get_bearer_token(request)
+        if bearer_token is not None:
+            token = _authenticate_bearer(bearer_token)
+            if token is None:
+                return JsonResponse(
+                    {'status': 'error', 'message': 'Invalid or inactive API token.'},
+                    status=401,
+                )
+            request.user = token.user
+            request.api_token = token
+            return view_func(request, *args, **kwargs)
+
+        if not request.user.is_authenticated:
+            return JsonResponse(
+                {'status': 'error', 'message': 'Authentication required.'},
+                status=401,
+            )
+
+        if request.method in {'POST', 'PUT', 'PATCH', 'DELETE'}:
+            csrf_response = CsrfViewMiddleware(lambda req: None).process_view(
+                request,
+                view_func,
+                args,
+                kwargs,
+            )
+            if csrf_response is not None:
+                return JsonResponse(
+                    {'status': 'error', 'message': 'CSRF verification failed.'},
+                    status=403,
+                )
+        return view_func(request, *args, **kwargs)
+
+    return wrapped
+
+
+@api_auth_required
 @require_http_methods(["GET"])
 def api_pool_tasks(request):
-    user = _get_api_user(request)
-    if not user:
-        return JsonResponse({'status': 'error', 'message': 'Authentication required (provide session or X-User header).'}, status=401)
-
+    user = request.user
     viewable_projects = get_viewable_projects(user)
     project_id = request.GET.get('project')
     if project_id:
@@ -73,14 +135,13 @@ def api_pool_tasks(request):
     return JsonResponse({'status': 'ok', 'count': len(tasks_data), 'project': project.name, 'tasks': tasks_data})
 
 
-@csrf_exempt
+@api_auth_required
 @require_POST
 def api_mine_task(request, task_id):
-    user = _get_api_user(request)
-    if not user:
-        return JsonResponse({'status': 'error', 'message': 'Authentication required.'}, status=401)
+    user = request.user
 
     with transaction.atomic():
+        get_user_model()._default_manager.select_for_update().get(pk=user.pk)
         try:
             task = DelegationTask.objects.select_for_update(of=('self',)).select_related('project', 'gate').get(pk=task_id)
         except DelegationTask.DoesNotExist:
@@ -90,7 +151,9 @@ def api_mine_task(request, task_id):
             return JsonResponse({'status': 'error', 'message': 'You are not assigned to this project.'}, status=403)
         if task.status != 'OPEN' or task.claimed_by is not None:
             return JsonResponse({'status': 'error', 'message': f'Task "{task.title}" is no longer open.'}, status=400)
-        if task.gate and not task.gate.is_unlocked:
+        if not task.gate:
+            return JsonResponse({'status': 'error', 'message': 'Task has no stage gate.'}, status=400)
+        if not task.gate.is_unlocked:
             return JsonResponse({'status': 'error', 'message': f'Task belongs to locked Gate {task.gate.order}.'}, status=400)
 
         user_has_active = DelegationTask.objects.filter(
@@ -119,12 +182,10 @@ def api_mine_task(request, task_id):
     })
 
 
-@csrf_exempt
+@api_auth_required
 @require_POST
 def api_pass_gate(request, gate_id):
-    user = _get_api_user(request)
-    if not user:
-        return JsonResponse({'status': 'error', 'message': 'Authentication required.'}, status=401)
+    user = request.user
 
     with transaction.atomic():
         try:

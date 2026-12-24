@@ -26,7 +26,7 @@ def ui(request):
 
     session = getattr(request, 'session', None)
     prefs = session.get('dg_prefs') if session else None
-    if prefs is None:
+    if not isinstance(prefs, dict):
         prefs = (
             UserSettings.objects.filter(user=user).values('theme', 'compact_view').first()
             or {'theme': DEFAULT_THEME, 'compact_view': False}
