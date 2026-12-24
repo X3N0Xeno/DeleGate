@@ -786,18 +786,6 @@ p {
 	border-left-color: var(--signal);
 }
 
-.placeholder-stat {
-	display: flex;
-	align-items: baseline;
-	gap: 12px;
-	padding: 18px 0;
-	border-bottom: 1px solid var(--line);
-}
-
-.placeholder-stat strong {
-	font: 700 var(--fs-xl) / 1 var(--font-display);
-}
-
 .loading-state {
 	display: grid;
 	min-height: 48vh;
