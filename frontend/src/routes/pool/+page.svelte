@@ -95,6 +95,7 @@
 	<title>Pool · DeleGate</title>
 </svelte:head>
 
+<div class="page">
 <header class="page-head">
 	<div>
 		<p class="eyebrow">Unlocked work</p>
@@ -103,7 +104,7 @@
 	</div>
 </header>
 
-<section class="pool-toolbar panel">
+<section class="pool-toolbar sheet-section">
 	<div class="pool-count">
 		<strong>{loading ? '…' : tasks.length}</strong>
 		<span class="muted">available tasks</span>
@@ -131,29 +132,31 @@
 {:else if loading}
 	<LoadingSkeleton rows={5} />
 {:else if visibleTasks.length}
-	<div class="pool-list">
+	<div class="rows">
 		{#each visibleTasks as task (task.id)}
-			<article class="pool-card panel">
-				<div class="pool-main">
-					<div class="task-badges">
-						<StatusBadge label={task.priority} tone={task.priority === 'CRIT' || task.priority === 'HIGH' ? 'warn' : 'neutral'} />
-						<StatusBadge label={task.gate?.name ?? 'No gate'} tone="accent" />
-						{#if task.is_multiclaimable}<StatusBadge label="Multiclaim" tone="good" />{/if}
-					</div>
-					<button class="task-title" type="button" onclick={() => (selectedTaskId = task.id)}>
-						<h2>{task.title}</h2>
-					</button>
-					<p class="muted task-description">{task.description || 'No description provided.'}</p>
-					<div class="task-metadata">
+			<article class="row">
+				<div class="row-glyph">
+					<span class="stat" data-s={task.status} aria-label={task.status.replace('_', ' ')}></span>
+				</div>
+				<div class="row-main">
+					<button class="row-title" type="button" onclick={() => (selectedTaskId = task.id)}>{task.title}</button>
+					<div class="row-meta">
 						<span>{projectsState.items.find((project) => project.id === task.project_id)?.name ?? 'Project'}</span>
-						<span>{task.effort_points} effort points</span>
+						<span>{task.gate?.name ?? 'No gate'}</span>
 						<span>Start {formatDate(task.start_date)}</span>
 						<span>Due {formatDate(task.due_date)}</span>
+						{#if task.gate?.target_date}<span>Gate target {formatDate(task.gate.target_date)}</span>{/if}
 					</div>
+					{#if task.description}<p class="muted task-description">{task.description}</p>{/if}
 				</div>
-				<div class="pool-actions">
-					{#if task.gate?.target_date}<span class="hint">Gate target {formatDate(task.gate.target_date)}</span>{/if}
-					<button class="button" type="button" disabled={claimBusyId !== null} onclick={() => void claim(task)}>
+				<div class="row-figs">
+					<StatusBadge label={task.priority} tone={task.priority === 'CRIT' || task.priority === 'HIGH' ? 'warn' : 'neutral'} />
+					{#if task.is_multiclaimable}<StatusBadge label="Multiclaim" tone="good" />{/if}
+					<span>{task.effort_points} effort points</span>
+				</div>
+				<div class="row-action">
+					{#if task.is_blocked}<StatusBadge label="Blocked" tone="danger" />{/if}
+					<button class="btn" type="button" disabled={claimBusyId !== null} onclick={() => void claim(task)}>
 						{claimBusyId === task.id ? 'Claiming…' : 'Claim'}
 					</button>
 				</div>
@@ -165,9 +168,10 @@
 		title={tasks.length ? 'No matching tasks' : 'The pool is clear'}
 		description={tasks.length ? 'Try another project or search term.' : 'There are no open unclaimed tasks in unlocked gates across these projects.'}
 	>
-		{#if tasks.length}<button class="button button-quiet" type="button" onclick={() => (search = '')}>Clear search</button>{/if}
+		{#if tasks.length}<button class="btn btn-quiet" type="button" onclick={() => (search = '')}>Clear search</button>{/if}
 	</EmptyState>
 {/if}
+</div>
 
 {#if selectedTaskId !== null}
 	{#key selectedTaskId}
@@ -182,11 +186,7 @@
 
 <style>
 	.pool-toolbar,
-	.filters,
-	.pool-card,
-	.task-badges,
-	.task-metadata,
-	.pool-actions {
+	.filters {
 		display: flex;
 	}
 
@@ -221,73 +221,13 @@
 		flex: 1;
 	}
 
-	.pool-list {
-		display: grid;
-		gap: 11px;
-	}
-
-	.pool-card {
-		align-items: center;
-		justify-content: space-between;
-		gap: 20px;
-		padding: calc(var(--row-pad) + 7px) 20px;
-		transition: border-color var(--dur-fast);
-	}
-
-	.pool-card:hover {
-		border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
-	}
-
-	.pool-main {
-		display: grid;
-		min-width: 0;
-		gap: 10px;
-	}
-
-	.task-badges {
-		flex-wrap: wrap;
-		gap: 7px;
-	}
-
-	.task-title {
-		width: fit-content;
-		padding: 0;
-		border: 0;
-		background: transparent;
-		color: var(--ink);
-		text-align: left;
-	}
-
-	.task-title:hover {
-		color: var(--accent);
-	}
-
-	.task-title h2 {
-		font: 700 var(--fs-md) / 1.25 var(--font-display);
-	}
-
 	.task-description {
 		max-width: 76ch;
 		font-size: var(--fs-sm);
 	}
 
-	.task-metadata {
-		flex-wrap: wrap;
-		gap: 7px 16px;
-		color: var(--ink-3);
-		font: 500 var(--fs-xs) / 1.3 var(--font-mono);
-	}
-
-	.pool-actions {
-		align-items: end;
-		flex-direction: column;
-		gap: 10px;
-		white-space: nowrap;
-	}
-
 	@media (max-width: 720px) {
-		.pool-toolbar,
-		.pool-card {
+		.pool-toolbar {
 			align-items: stretch;
 			flex-direction: column;
 		}
@@ -297,10 +237,5 @@
 			align-items: stretch;
 		}
 
-		.pool-actions {
-			align-items: center;
-			flex-direction: row;
-			justify-content: space-between;
-		}
 	}
 </style>

@@ -10,36 +10,7 @@
 			href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,500;1,9..144,600&family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Syne:wght@600;700;800&display=swap"
 			rel="stylesheet"
 		/>
-		<script>
-			(function () {
-				var root = document.documentElement;
-				var themes = ['aether', 'terrace', 'mist'];
-				var modes = ['auto', 'dawn', 'day', 'golden', 'night'];
-				var theme = 'aether';
-				var mode = 'auto';
-				try {
-					var savedTheme = localStorage.getItem('dg-solarpunk-theme');
-					var savedMode = localStorage.getItem('dg-sun-mode');
-					if (themes.indexOf(savedTheme) !== -1) theme = savedTheme;
-					if (modes.indexOf(savedMode) !== -1) mode = savedMode;
-				} catch (error) {
-					// Storage can be unavailable; circadian defaults still apply.
-				}
-				var now = new Date();
-				var hour = now.getHours() + now.getMinutes() / 60;
-				var phase = mode === 'auto'
-					? (hour >= 5 && hour < 8 ? 'dawn' : hour >= 8 && hour < 16.5 ? 'day' : hour >= 16.5 && hour < 19.5 ? 'golden' : 'night')
-					: mode;
-				root.setAttribute('data-solarpunk-theme', theme);
-				root.setAttribute('data-sun-mode', mode);
-				root.setAttribute('data-phase', phase);
-				window.requestAnimationFrame(function () {
-					window.requestAnimationFrame(function () {
-						root.classList.add('sun-ready');
-					});
-				});
-			})();
-		</script>
+		<script src="/circadian.js"></script>
 		%sveltekit.head%
 	</head>
 	<body data-sveltekit-preload-data="hover">

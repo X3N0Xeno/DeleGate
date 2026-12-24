@@ -37,9 +37,9 @@
 	<div class="confirm-body">
 		{#if children}{@render children()}{/if}
 		<div class="actions">
-			<button class="button button-quiet" type="button" disabled={busy} onclick={onClose}>Cancel</button>
+			<button class="btn btn-quiet" type="button" disabled={busy} onclick={onClose}>Cancel</button>
 			<button
-				class={tone === 'danger' ? 'button danger' : 'button'}
+				class={tone === 'danger' ? 'btn danger' : 'btn'}
 				type="button"
 				disabled={busy}
 				onclick={confirm}

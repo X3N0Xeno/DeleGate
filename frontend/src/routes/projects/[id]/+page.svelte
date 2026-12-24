@@ -512,12 +512,13 @@
 	<title>{project?.name ?? 'Project'} · DeleGate</title>
 </svelte:head>
 
+<div class="page">
 {#if loading}
 	<LoadingSkeleton rows={3} />
 {:else if error || !project}
 	<div class="not-found">
 		<ErrorBanner message={error || 'This project could not be loaded.'} />
-		<a class="button button-quiet" href="/projects">Back to Projects</a>
+		<a class="btn btn-quiet" href="/projects">Back to Projects</a>
 	</div>
 {:else}
 	<header class="project-head">
@@ -532,7 +533,7 @@
 		</div>
 	</header>
 
-	<section class="project-progress panel">
+	<section class="project-progress sheet-section">
 		<div class="progress-label">
 			<span class="eyebrow">Project progress</span>
 			<strong>{project.progress_percent}%</strong>
@@ -561,7 +562,7 @@
 	<div id="project-tab-panel" class="tab-panel" role="tabpanel" aria-labelledby={`project-tab-${activeTab}`}>
 		{#if activeTab === 'overview'}
 			<div class="overview-grid">
-				<section class="panel overview-card">
+				<section class="sheet-section overview-card">
 					<p class="eyebrow">In this project</p>
 					<div class="stats-row">
 						<div><strong>{project.task_count}</strong><span>Tasks</span></div>
@@ -570,7 +571,7 @@
 					</div>
 					<p class="muted">{project.grove?.name ?? 'No Grove associated'}</p>
 				</section>
-				<section class="panel overview-card">
+				<section class="sheet-section overview-card">
 					<p class="eyebrow">Project access</p>
 					<StatusBadge label={project.role.replace('_', ' ')} tone={roleTone(project.role)} />
 					<p class="muted">
@@ -578,14 +579,14 @@
 							? 'You can manage this project, its roster, gates, and sprints.'
 							: 'You can view this project and its accessible work.'}
 					</p>
-					<button class="button button-quiet" type="button" onclick={() => void selectTab('members')}>
+					<button class="btn btn-quiet" type="button" onclick={() => void selectTab('members')}>
 						View members
 					</button>
 				</section>
 			</div>
 		{:else if activeTab === 'board'}
 			<div class="board-shell">
-				<header class="board-toolbar panel">
+				<header class="board-toolbar sheet-section">
 					<div class="board-filters">
 						<label class="field board-filter">
 							<span>Gate</span>
@@ -614,7 +615,7 @@
 						</label>
 					</div>
 					{#if canManage}
-						<button class="button" type="button" onclick={openTaskForm}>New Task</button>
+						<button class="btn" type="button" onclick={openTaskForm}>New Task</button>
 					{/if}
 				</header>
 				{#if boardActionError}<ErrorBanner message={boardActionError} />{/if}
@@ -638,7 +639,7 @@
 								</header>
 								<div class="column-tasks">
 									{#each column.tasks as task (task.id)}
-										<article class={task.is_blocked ? 'task-card panel blocked-card' : 'task-card panel'}>
+										<article class={task.is_blocked ? 'task-card sheet-section blocked-card' : 'task-card sheet-section'}>
 											<div class="task-card-top">
 												<StatusBadge label={task.priority} tone={task.priority === 'CRIT' || task.priority === 'HIGH' ? 'warn' : 'neutral'} />
 												{#if task.is_blocked}<StatusBadge label="Blocked" tone="danger" />{/if}
@@ -686,7 +687,7 @@
 				{/if}
 			</div>
 		{:else if activeTab === 'members'}
-			<div class="panel section-panel">
+			<div class="sheet-section section-panel">
 				<header class="section-head">
 					<div>
 						<p class="eyebrow">Project roster</p>
@@ -716,7 +717,7 @@
 									<StatusBadge label={member.role} tone={member.role === 'MANAGER' ? 'accent' : 'neutral'} />
 									{#if canManage && (member.role !== 'MANAGER' || canAppointManager)}
 										<button
-											class="button button-quiet"
+											class="btn btn-quiet"
 											type="button"
 											aria-label={`Remove ${member.user.username}`}
 											onclick={() => (memberToRemove = member)}
@@ -757,7 +758,7 @@
 								</select>
 								<FieldErrors error={addMemberError} field="role" />
 							</div>
-							<button class="button" type="submit" disabled={addMemberBusy}>
+							<button class="btn" type="submit" disabled={addMemberBusy}>
 								{addMemberBusy ? 'Saving…' : 'Save member'}
 							</button>
 						</div>
@@ -768,7 +769,7 @@
 				{/if}
 			</div>
 		{:else}
-			<div class="panel section-panel">
+			<div class="sheet-section section-panel">
 				<header class="section-head">
 					<div>
 						<p class="eyebrow">Delivery stages</p>
@@ -776,8 +777,8 @@
 					</div>
 					{#if canManage}
 						<div class="section-actions">
-							<button class="button button-quiet" type="button" onclick={() => (createGateOpen = true)}>Create Gate</button>
-							<button class="button" type="button" onclick={() => (createSprintOpen = true)}>Create Sprint</button>
+							<button class="btn btn-quiet" type="button" onclick={() => (createGateOpen = true)}>Create Gate</button>
+							<button class="btn" type="button" onclick={() => (createSprintOpen = true)}>Create Sprint</button>
 						</div>
 					{/if}
 				</header>
@@ -811,7 +812,7 @@
 									</div>
 									{#if canManage && gate.is_unlocked && !gate.is_passed}
 										<button
-											class="button button-quiet"
+											class="btn btn-quiet"
 											type="button"
 											disabled={!readyToPass(gate)}
 											title={readyToPass(gate) ? 'Pass this gate' : 'All tasks in this gate must be completed first.'}
@@ -864,6 +865,7 @@
 		{/if}
 	</div>
 {/if}
+</div>
 
 {#if createGateOpen}
 	<Modal
@@ -889,8 +891,8 @@
 				<FieldErrors error={gateFormError} field="target_date" />
 			</div>
 			<div class="form-actions">
-				<button class="button button-quiet" type="button" onclick={() => (createGateOpen = false)}>Cancel</button>
-				<button class="button" type="submit" disabled={gateFormBusy}>{gateFormBusy ? 'Creating…' : 'Create Gate'}</button>
+				<button class="btn btn-quiet" type="button" onclick={() => (createGateOpen = false)}>Cancel</button>
+				<button class="btn" type="submit" disabled={gateFormBusy}>{gateFormBusy ? 'Creating…' : 'Create Gate'}</button>
 			</div>
 		</form>
 	</Modal>
@@ -927,8 +929,8 @@
 				</div>
 			</div>
 			<div class="form-actions">
-				<button class="button button-quiet" type="button" onclick={() => (createSprintOpen = false)}>Cancel</button>
-				<button class="button" type="submit" disabled={sprintFormBusy}>{sprintFormBusy ? 'Creating…' : 'Create Sprint'}</button>
+				<button class="btn btn-quiet" type="button" onclick={() => (createSprintOpen = false)}>Cancel</button>
+				<button class="btn" type="submit" disabled={sprintFormBusy}>{sprintFormBusy ? 'Creating…' : 'Create Sprint'}</button>
 			</div>
 		</form>
 	</Modal>
@@ -998,8 +1000,8 @@
 			<div class="field"><label for="new-task-release">Target release date</label><input id="new-task-release" class="input" type="date" bind:value={newTask.target_release_date} /><FieldErrors error={taskCreateError} field="target_release_date" /></div>
 			<label class="check-row"><input type="checkbox" bind:checked={newTask.is_multiclaimable} /><span>Allow multiclaim</span></label>
 			<div class="form-actions">
-				<button class="button button-quiet" type="button" onclick={() => (taskModalOpen = false)}>Cancel</button>
-				<button class="button" type="submit" disabled={taskCreateBusy}>{taskCreateBusy ? 'Creating…' : 'Create Task'}</button>
+				<button class="btn btn-quiet" type="button" onclick={() => (taskModalOpen = false)}>Cancel</button>
+				<button class="btn" type="submit" disabled={taskCreateBusy}>{taskCreateBusy ? 'Creating…' : 'Create Task'}</button>
 			</div>
 		</form>
 	</Modal>
@@ -1333,7 +1335,7 @@
 		flex-wrap: wrap;
 	}
 
-	.task-context :global(.badge) {
+	.task-context :global(.flag) {
 		max-width: 190px;
 		overflow: hidden;
 		text-overflow: ellipsis;

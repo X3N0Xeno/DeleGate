@@ -6,10 +6,7 @@
 
 <section class="auth-aside" aria-label="About DeleGate">
 	<a class="brand" href="/login">
-		<svg class="ico" aria-hidden="true" viewBox="0 0 24 24">
-			<path d="M4.5 20.5V9a7.5 7.5 0 0 1 15 0v11.5" />
-			<path d="M9 20.5V10a3 3 0 0 1 6 0v10.5" />
-		</svg>
+		<svg class="ico" aria-hidden="true"><use href="#i-mark" /></svg>
 		DeleGate
 	</a>
 
@@ -70,7 +67,7 @@
 				<h3 class="gate-name">Discovery</h3>
 				<p class="gate-count mono">3/3 done</p>
 			</li>
-			<li class="gate" data-state="locked" style="--fill: 0">
+			<li class="gate" data-state="locked" data-then="active" style="--fill: 0">
 				<div class="gate-rail"><span class="gate-rail-fill"></span></div>
 				<div class="gate-head">
 					<span class="gate-no">G2</span>

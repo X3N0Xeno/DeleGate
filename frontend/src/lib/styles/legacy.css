@@ -1,0 +1,8 @@
+@import './tokens.css';
+@import './legacy/base.css';
+@import './legacy/components.css';
+@import './legacy/overlays.css';
+@import './legacy/board-views.css';
+@import './legacy/schedule-views.css';
+@import './legacy/pages.css';
+@import './legacy/solarpunk.css';

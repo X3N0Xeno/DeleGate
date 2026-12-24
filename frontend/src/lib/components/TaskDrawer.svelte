@@ -334,7 +334,7 @@
 	{:else if error}
 		<ErrorBanner message={error} retry={() => void loadTask()} />
 	{:else if task}
-		<div class="task-drawer">
+		<div class="task-drawer sheet-stack">
 			{#if mutationError}
 				<ErrorBanner message={messageFromError(mutationError, 'The requested action was rejected.')} />
 			{/if}
@@ -350,17 +350,17 @@
 
 			<p class="task-description">{task.description || 'No description provided.'}</p>
 
-			<section class="metadata-grid" aria-label="Task metadata">
-				<div><span>Assignee</span><strong>{task.claimed_by?.full_name ?? 'Unclaimed'}</strong></div>
-				<div><span>Effort</span><strong>{task.effort_points} points</strong></div>
-				<div><span>Start</span><strong>{formatDate(task.start_date)}</strong></div>
-				<div><span>Due</span><strong>{formatDate(task.due_date)}</strong></div>
-				<div><span>Release target</span><strong>{formatDate(task.target_release_date)}</strong></div>
-				<div><span>Sprint</span><strong>{sprints.find((sprint) => sprint.id === task?.sprint_id)?.name ?? (task.sprint_id ? `Sprint #${task.sprint_id}` : 'None')}</strong></div>
+			<section class="sheet-facts" aria-label="Task metadata">
+				<div class="sheet-fact"><span>Assignee</span><strong>{task.claimed_by?.full_name ?? 'Unclaimed'}</strong></div>
+				<div class="sheet-fact"><span>Effort</span><strong>{task.effort_points} points</strong></div>
+				<div class="sheet-fact"><span>Start</span><strong>{formatDate(task.start_date)}</strong></div>
+				<div class="sheet-fact"><span>Due</span><strong>{formatDate(task.due_date)}</strong></div>
+				<div class="sheet-fact"><span>Release target</span><strong>{formatDate(task.target_release_date)}</strong></div>
+				<div class="sheet-fact"><span>Sprint</span><strong>{sprints.find((sprint) => sprint.id === task?.sprint_id)?.name ?? (task.sprint_id ? `Sprint #${task.sprint_id}` : 'None')}</strong></div>
 			</section>
 
 			{#if task.gate}
-				<section class="context-panel">
+				<section class="sheet-section sheet-stack">
 					<div class="context-heading">
 						<h3>Gate {task.gate.order} · {task.gate.name}</h3>
 						<StatusBadge label={task.gate.is_passed ? 'Passed' : task.gate.is_unlocked ? 'Unlocked' : 'Locked'} tone={task.gate.is_passed ? 'good' : task.gate.is_unlocked ? 'accent' : 'neutral'} />
@@ -370,9 +370,9 @@
 			{/if}
 
 			{#if canClaim || canTransition || canEdit}
-				<section class="action-row" aria-label="Task actions">
+				<section class="sheet-actions" aria-label="Task actions">
 					{#if canClaim}
-						<button class="button" type="button" disabled={busyAction !== ''} onclick={() => void claim()}>
+						<button class="btn" type="button" disabled={busyAction !== ''} onclick={() => void claim()}>
 							{busyAction === 'claim' ? 'Claiming…' : 'Claim task'}
 						</button>
 					{/if}
@@ -387,17 +387,17 @@
 						</label>
 					{/if}
 					{#if canEdit}
-						<button class="button button-quiet" type="button" onclick={() => (editOpen = true)}>
+						<button class="btn btn-quiet" type="button" onclick={() => (editOpen = true)}>
 							{canManage ? 'Edit task' : 'Edit progress notes'}
 						</button>
 					{/if}
 					{#if canManage}
-						<button class="button button-quiet delete-button" type="button" onclick={() => (deleteOpen = true)}>Delete</button>
+						<button class="btn btn-quiet delete-button" type="button" onclick={() => (deleteOpen = true)}>Delete</button>
 					{/if}
 				</section>
 			{/if}
 
-			<form class="section-card blocker-panel" onsubmit={saveBlocker}>
+			<form class="sheet-section sheet-stack blocker-panel" onsubmit={saveBlocker}>
 				<div class="section-heading">
 					<div><p class="eyebrow">Work status</p><h3>Blocker</h3></div>
 					{#if task.is_blocked}<StatusBadge label="Blocked" tone="danger" />{/if}
@@ -415,7 +415,7 @@
 					</div>
 				{/if}
 				{#if canEditBlocker}
-					<button class="button button-quiet" type="submit" disabled={busyAction !== ''}>
+					<button class="btn btn-quiet" type="submit" disabled={busyAction !== ''}>
 						{busyAction === 'blocker' ? 'Saving…' : 'Save blocker'}
 					</button>
 				{:else if task.blocker_note}
@@ -423,7 +423,7 @@
 				{/if}
 			</form>
 
-			<section class="section-card">
+			<section class="sheet-section sheet-stack">
 				<div class="section-heading">
 					<div><p class="eyebrow">References</p><h3>Links <span class="count">{task.links.length}</span></h3></div>
 				</div>
@@ -442,7 +442,7 @@
 					<p class="hint">No links attached.</p>
 				{/if}
 				{#if canEditLinks}
-					<form class="form-stack add-link" onsubmit={postLink}>
+					<form class="sheet-stack add-link" onsubmit={postLink}>
 						{#if linkError}<ErrorBanner message={messageFromError(linkError, 'Link could not be saved.')} />{/if}
 						<div class="field">
 							<label for="link-url">URL</label>
@@ -453,12 +453,12 @@
 							<label for="link-title">Title <span class="hint">Optional</span></label>
 							<input id="link-title" class="input" bind:value={linkTitle} />
 						</div>
-						<button class="button button-quiet" type="submit" disabled={busyAction !== ''}>{busyAction === 'link' ? 'Adding…' : 'Add link'}</button>
+						<button class="btn btn-quiet" type="submit" disabled={busyAction !== ''}>{busyAction === 'link' ? 'Adding…' : 'Add link'}</button>
 					</form>
 				{/if}
 			</section>
 
-			<section class="section-card comments-panel">
+			<section class="sheet-section sheet-stack comments-panel">
 				<div class="section-heading">
 					<div><p class="eyebrow">Conversation</p><h3>Comments <span class="count">{task.comments.length}</span></h3></div>
 				</div>
@@ -474,14 +474,14 @@
 				{:else}
 					<EmptyState title="Start the conversation" description="Comments are visible to people who can access this project." />
 				{/if}
-				<form class="form-stack" onsubmit={postComment}>
+				<form class="sheet-stack" onsubmit={postComment}>
 					{#if commentError}<ErrorBanner message={messageFromError(commentError, 'Comment could not be posted.')} />{/if}
 					<div class="field">
 						<label for="comment-body">Add a comment</label>
 						<textarea id="comment-body" class="textarea" bind:value={commentDraft} required></textarea>
 						<FieldErrors error={commentError} field="body" />
 					</div>
-					<button class="button" type="submit" disabled={busyAction !== ''}>{busyAction === 'comment' ? 'Posting…' : 'Post comment'}</button>
+					<button class="btn" type="submit" disabled={busyAction !== ''}>{busyAction === 'comment' ? 'Posting…' : 'Post comment'}</button>
 				</form>
 			</section>
 		</div>
@@ -490,7 +490,7 @@
 
 {#if editOpen && task}
 	<Modal title={canManage ? 'Edit task' : 'Update progress notes'} description="Changes are validated and saved by the project API." onClose={() => (editOpen = false)}>
-		<form class="form-stack edit-form" onsubmit={saveEdit}>
+		<form class="sheet-stack edit-form" onsubmit={saveEdit}>
 			{#if editError}<ErrorBanner message={messageFromError(editError, 'Task could not be updated.')} />{/if}
 			{#if canManage}
 					{#if editorOptionsError}<ErrorBanner message={editorOptionsError} />{/if}
@@ -512,7 +512,7 @@
 				<label class="check-row"><input type="checkbox" bind:checked={editForm.is_multiclaimable} /><span>Allow multiclaim</span></label>
 			{/if}
 			<div class="field"><label for="edit-task-progress">Progress notes</label><textarea id="edit-task-progress" class="textarea" bind:value={editForm.progress_notes}></textarea><FieldErrors error={editError} field="progress_notes" /></div>
-			<div class="form-actions"><button class="button button-quiet" type="button" onclick={() => (editOpen = false)}>Cancel</button><button class="button" type="submit" disabled={busyAction === 'edit'}>{busyAction === 'edit' ? 'Saving…' : 'Save changes'}</button></div>
+			<div class="form-actions"><button class="btn btn-quiet" type="button" onclick={() => (editOpen = false)}>Cancel</button><button class="btn" type="submit" disabled={busyAction === 'edit'}>{busyAction === 'edit' ? 'Saving…' : 'Save changes'}</button></div>
 		</form>
 	</Modal>
 {/if}
@@ -528,11 +528,7 @@
 {/if}
 
 <style>
-	.task-drawer,
-	.section-card,
-	.form-stack,
-	.metadata-grid,
-	.context-panel {
+	.task-drawer {
 		display: grid;
 		gap: 14px;
 	}
@@ -547,7 +543,6 @@
 	}
 
 	.badges,
-	.action-row,
 	.section-heading,
 	.context-heading,
 	.comment-meta,
@@ -557,8 +552,7 @@
 		gap: 8px;
 	}
 
-	.badges,
-	.action-row {
+	.badges {
 		flex-wrap: wrap;
 	}
 
@@ -567,38 +561,10 @@
 		white-space: pre-wrap;
 	}
 
-	.metadata-grid {
-		grid-template-columns: repeat(2, minmax(0, 1fr));
-		padding: 14px;
-		border: 1px solid var(--line);
-		border-radius: var(--r);
-		background: color-mix(in srgb, var(--sunken) 55%, transparent);
-		gap: 14px;
-	}
-
-	.metadata-grid div {
-		display: grid;
-		gap: 3px;
-	}
-
-	.metadata-grid span,
 	.status-action > span {
 		color: var(--ink-3);
 		font: 600 0.66rem / 1.2 var(--font-mono);
 		text-transform: uppercase;
-	}
-
-	.metadata-grid strong {
-		font-size: var(--fs-sm);
-		font-weight: 600;
-	}
-
-	.context-panel,
-	.section-card {
-		padding: 15px;
-		border: 1px solid var(--line);
-		border-radius: var(--r);
-		background: color-mix(in srgb, var(--surface) 75%, transparent);
 	}
 
 	.context-heading,
@@ -624,10 +590,6 @@
 	.count {
 		color: var(--ink-3);
 		font: 500 var(--fs-xs) / 1 var(--font-mono);
-	}
-
-	.context-panel .muted {
-		font-size: var(--fs-sm);
 	}
 
 	.status-action {
@@ -726,7 +688,6 @@
 	}
 
 	@media (max-width: 520px) {
-		.metadata-grid,
 		.form-grid {
 			grid-template-columns: 1fr;
 		}

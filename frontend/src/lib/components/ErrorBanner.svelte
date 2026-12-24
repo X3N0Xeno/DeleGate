@@ -2,10 +2,10 @@
 	let { message, retry }: { message: string; retry?: () => void } = $props();
 </script>
 
-<div class="alert error-banner" role="alert">
+<div class="note note-danger error-banner" role="alert">
 	<span>{message}</span>
 	{#if retry}
-		<button class="button button-quiet" type="button" onclick={retry}>Try again</button>
+		<button class="btn btn-quiet" type="button" onclick={retry}>Try again</button>
 	{/if}
 </div>
 
@@ -15,6 +15,5 @@
 		align-items: center;
 		justify-content: space-between;
 		gap: 14px;
-		border-radius: var(--r);
 	}
 </style>

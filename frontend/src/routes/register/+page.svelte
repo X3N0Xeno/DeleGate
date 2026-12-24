@@ -78,16 +78,13 @@
 	<main class="auth-main" id="main">
 		<div class="auth-form">
 			<a class="brand auth-brand-mobile" href="/login">
-				<svg class="ico" aria-hidden="true" viewBox="0 0 24 24">
-					<path d="M4.5 20.5V9a7.5 7.5 0 0 1 15 0v11.5" />
-					<path d="M9 20.5V10a3 3 0 0 1 6 0v10.5" />
-				</svg>
+				<svg class="ico" aria-hidden="true"><use href="#i-mark" /></svg>
 				DeleGate
 			</a>
 			<h1>Create your account</h1>
 			<p>It takes a username and a password.</p>
 
-			{#if errorMessage}<div class="note note-danger mt-lg" role="alert">{errorMessage}</div>{/if}
+			{#if errorMessage}<p class="note note-danger mt-lg" role="alert">{errorMessage}</p>{/if}
 
 			<form onsubmit={submit}>
 				<div class="field">
@@ -128,19 +125,7 @@
 							aria-pressed={showPassword1}
 							onclick={() => (showPassword1 = !showPassword1)}
 						>
-							{#if showPassword1}
-								<svg class="ico" aria-hidden="true" viewBox="0 0 24 24">
-									<path d="M3 3l18 18" />
-									<path d="M10.6 10.6a2 2 0 0 0 2.8 2.8" />
-									<path d="M9.9 5.2A10.7 10.7 0 0 1 12 5c5.5 0 9 7 9 7a15.7 15.7 0 0 1-3.1 3.9" />
-									<path d="M6.2 6.2C3.9 7.8 3 12 3 12s3.5 7 9 7a10 10 0 0 0 4-.8" />
-								</svg>
-							{:else}
-								<svg class="ico" aria-hidden="true" viewBox="0 0 24 24">
-									<path d="M2.5 12s3.5-7 9.5-7 9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7Z" />
-									<circle cx="12" cy="12" r="3" />
-								</svg>
-							{/if}
+							<svg class="ico" aria-hidden="true"><use href={showPassword1 ? '#i-eyeoff' : '#i-eye'} /></svg>
 						</button>
 					</div>
 					{#if fieldError('password1')}<span class="field-error" id="password1-error">{fieldError('password1')}</span>{/if}
@@ -168,25 +153,13 @@
 							aria-pressed={showPassword2}
 							onclick={() => (showPassword2 = !showPassword2)}
 						>
-							{#if showPassword2}
-								<svg class="ico" aria-hidden="true" viewBox="0 0 24 24">
-									<path d="M3 3l18 18" />
-									<path d="M10.6 10.6a2 2 0 0 0 2.8 2.8" />
-									<path d="M9.9 5.2A10.7 10.7 0 0 1 12 5c5.5 0 9 7 9 7a15.7 15.7 0 0 1-3.1 3.9" />
-									<path d="M6.2 6.2C3.9 7.8 3 12 3 12s3.5 7 9 7a10 10 0 0 0 4-.8" />
-								</svg>
-							{:else}
-								<svg class="ico" aria-hidden="true" viewBox="0 0 24 24">
-									<path d="M2.5 12s3.5-7 9.5-7 9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7Z" />
-									<circle cx="12" cy="12" r="3" />
-								</svg>
-							{/if}
+							<svg class="ico" aria-hidden="true"><use href={showPassword2 ? '#i-eyeoff' : '#i-eye'} /></svg>
 						</button>
 					</div>
 					{#if fieldError('password2')}<span class="field-error" id="password2-error">{fieldError('password2')}</span>{/if}
 				</div>
 
-				<button class="button button-block button-lg" type="submit" disabled={submitting}>
+				<button class="btn btn-block btn-lg" type="submit" disabled={submitting}>
 					{submitting ? 'Creating account…' : 'Create account'}
 				</button>
 			</form>

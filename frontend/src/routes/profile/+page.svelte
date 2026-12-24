@@ -4,6 +4,7 @@
 	import { fieldMessages, messageFromError } from '#lib/api/form-errors';
 	import { notify } from '#lib/stores/toasts.svelte';
 	import type { ProfileResponse } from '#lib/api/types';
+	import StatusBadge from '#lib/components/StatusBadge.svelte';
 
 	interface ProfileForm {
 		first_name: string;
@@ -75,34 +76,36 @@
 	<title>Profile · DeleGate</title>
 </svelte:head>
 
+<div class="page page-narrow">
+{#if profile}
 <header class="page-head">
-	<div>
-		<p class="eyebrow">Your account</p>
-		<h1 class="page-title">Profile</h1>
-		<p class="page-sub">A little context for the people you work with.</p>
+	<div class="profile-id">
+		<span class="monogram" aria-hidden="true">{profile.user.username.slice(0, 2).toUpperCase()}</span>
+		<div>
+			<h1 class="page-title">{profile.user.full_name || profile.user.username}</h1>
+			<p class="page-sub">
+				{profile.role_title || profile.department
+					? `${profile.role_title}${profile.role_title && profile.department ? ', ' : ''}${profile.department}`
+					: `@${profile.user.username}`}
+			</p>
+		</div>
 	</div>
+	<StatusBadge label={profile.preferred_role.replace('_', ' ')} tone="accent" />
 </header>
+{/if}
 
 {#if loading}
 	<p class="muted" aria-live="polite">Loading profile…</p>
 {:else if loadError}
-	<div class="alert" role="alert">{loadError}</div>
+	<div class="note note-danger" role="alert">{loadError}</div>
 {:else if profile}
-	<form class="profile-form" onsubmit={save}>
-		<div class="profile-id surface">
-			<div class="profile-mark" aria-hidden="true">{profile.user.username.slice(0, 1).toUpperCase()}</div>
+	<form class="ledger-form" onsubmit={save}>
+		<section class="setting">
 			<div>
-				<strong>{profile.user.full_name}</strong>
-				<p class="hint mono">@{profile.user.username} · {profile.preferred_role.toLowerCase()}</p>
+				<h2 class="setting-title">Identity</h2>
+				<p class="setting-desc">How your name appears on tasks and comments.</p>
 			</div>
-		</div>
-
-		<section class="setting-section">
-			<div>
-				<h2>Identity</h2>
-				<p>Your name and role in the team.</p>
-			</div>
-			<div class="setting-controls">
+			<div class="setting-body">
 				<div class="field-pair">
 					<div class="field">
 						<label for="first_name">First name</label>
@@ -114,6 +117,11 @@
 						<input id="last_name" class="input" bind:value={form.last_name} />
 						{#if fieldError('last_name')}<span class="field-error">{fieldError('last_name')}</span>{/if}
 					</div>
+				</div>
+				<div class="field">
+					<label for="username">Username</label>
+					<input id="username" class="input" value={profile.user.username} disabled />
+					<span class="hint">Usernames can't be changed.</span>
 				</div>
 				<div class="field">
 					<label for="role_title">Role title</label>
@@ -128,12 +136,12 @@
 			</div>
 		</section>
 
-		<section class="setting-section">
+		<section class="setting">
 			<div>
-				<h2>About</h2>
-				<p>Share a short note about your work.</p>
+				<h2 class="setting-title">About</h2>
+				<p class="setting-desc">A few lines for the people you work with.</p>
 			</div>
-			<div class="setting-controls">
+			<div class="setting-body">
 				<div class="field">
 					<label for="bio">Bio</label>
 					<textarea id="bio" class="textarea" bind:value={form.bio}></textarea>
@@ -142,52 +150,9 @@
 			</div>
 		</section>
 
-		<div class="form-actions">
-			<button class="button" type="submit" disabled={saving}>{saving ? 'Saving…' : 'Save profile'}</button>
+		<div class="setting-foot">
+			<button class="btn" type="submit" disabled={saving}>{saving ? 'Saving…' : 'Save profile'}</button>
 		</div>
 	</form>
 {/if}
-
-<style>
-	.profile-id {
-		display: flex;
-		align-items: center;
-		gap: 15px;
-		padding: 15px;
-		border: 1px solid var(--line);
-		border-radius: var(--r-lg);
-	}
-
-	.profile-id strong {
-		font-family: var(--font-display);
-	}
-
-	.profile-mark {
-		display: grid;
-		width: 42px;
-		height: 42px;
-		place-items: center;
-		border: 1px solid var(--line);
-		border-radius: 50%;
-		background: var(--accent-soft);
-		color: var(--accent);
-		font: 700 var(--fs-md) / 1 var(--font-display);
-	}
-
-	.field-pair {
-		display: grid;
-		grid-template-columns: repeat(2, minmax(0, 1fr));
-		gap: 14px;
-	}
-
-	.form-actions {
-		padding-top: 24px;
-		border-top: 1px solid var(--line);
-	}
-
-	@media (max-width: 560px) {
-		.field-pair {
-			grid-template-columns: minmax(0, 1fr);
-		}
-	}
-</style>
+</div>

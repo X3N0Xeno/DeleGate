@@ -114,138 +114,140 @@
 	<title>Dashboard · DeleGate</title>
 </svelte:head>
 
-<header class="page-head dashboard-head">
-	<div>
-		<p class="eyebrow">Workspace overview</p>
-		<h1 class="page-title">Good work, {authState.me?.user.first_name || authState.me?.user.username}.</h1>
-		<p class="page-sub">A live view of your Groves, project progress, available work, and the week ahead.</p>
-	</div>
-	<div class="quick-actions">
-		<a class="button button-quiet" href="/projects?create=grove">New Grove</a>
-		{#if canCreateProject}
-			<a class="button" href="/projects?create=project">New Project</a>
-		{/if}
-	</div>
-</header>
-
-{#if workspaceError}
-	<ErrorBanner message={workspaceError} />
-{/if}
-
-<section class="summary-grid" aria-label="Workspace summaries">
-	<article class="panel summary-card grove-summary">
-		<div class="summary-heading">
-			<div>
-				<p class="eyebrow">Accessible Groves</p>
-				<h2>{workspaceLoading ? '…' : projectsState.groves.length}</h2>
-			</div>
-			<span class="summary-mark" aria-hidden="true">G</span>
+<div class="page">
+	<header class="page-head">
+		<div>
+			<h1 class="page-title">Good work, {authState.me?.user.first_name || authState.me?.user.username}.</h1>
+			<p class="page-sub">A live view of your Groves, project progress, available work, and the week ahead.</p>
 		</div>
-		{#if previewGroves.length}
-			<ul class="summary-links">
-				{#each previewGroves as grove (grove.id)}
-					<li>
-						<a href="/projects">{grove.name}</a>
-						<StatusBadge label={grove.role} tone={grove.role === 'ADMIN' ? 'accent' : 'neutral'} />
-					</li>
-				{/each}
-			</ul>
-		{:else if !workspaceLoading}
-			<p class="muted">No accessible Groves yet.</p>
-		{/if}
-		<a class="summary-footer" href="/projects">Browse workspace directory <span aria-hidden="true">→</span></a>
-	</article>
-
-	<article class="panel summary-card project-summary">
-		<div class="summary-heading">
-			<div>
-				<p class="eyebrow">Accessible Projects</p>
-				<h2>{workspaceLoading ? '…' : projectsState.items.length}</h2>
-			</div>
-			<span class="summary-mark" aria-hidden="true">P</span>
+		<div class="head-actions">
+			<a class="btn btn-ghost" href="/projects?create=grove">New Grove</a>
+			{#if canCreateProject}<a class="btn" href="/projects?create=project">New Project</a>{/if}
 		</div>
-		{#if previewProjects.length}
-			<ul class="project-preview">
-				{#each previewProjects as project (project.id)}
-					<li>
-						<a href={`/projects/${project.id}`}>
-							<span>{project.name}</span>
-							<strong>{project.progress_percent}%</strong>
-						</a>
-						<ProgressBar value={project.progress_percent} label={`${project.name} progress`} />
-					</li>
-				{/each}
-			</ul>
-		{:else if !workspaceLoading}
-			<p class="muted">No accessible Projects yet.</p>
-		{/if}
-		<a class="summary-footer" href="/projects">Open all Projects <span aria-hidden="true">→</span></a>
-	</article>
-</section>
+	</header>
 
-<div class="preview-grid">
-	<section class="panel preview-panel">
-		<header class="preview-head">
-			<div>
-				<p class="eyebrow">Available now</p>
-				<h2>Open Task Pool</h2>
+	{#if workspaceError}<ErrorBanner message={workspaceError} />{/if}
+
+	<dl class="stats">
+		<div class="stat-item"><dt>Accessible Groves</dt><dd>{workspaceLoading ? '…' : projectsState.groves.length}</dd></div>
+		<div class="stat-item"><dt>Accessible Projects</dt><dd>{workspaceLoading ? '…' : projectsState.items.length}</dd></div>
+		<div class="stat-item"><dt>Open to mine</dt><dd>{poolLoading ? '…' : poolTasks.length}</dd></div>
+		<div class="stat-item"><dt>Next seven days</dt><dd>{scheduleLoading ? '…' : previewSchedule.length}</dd></div>
+	</dl>
+
+	<section class="split">
+		<div class="pane pane-main">
+			<div class="pane-head">
+				<h2 class="pane-title">Projects</h2>
+				<a class="pane-aux" href="/projects">Browse all</a>
 			</div>
-			<a class="button button-quiet" href="/pool">Open Pool</a>
-		</header>
-		{#if poolError}
-			<ErrorBanner message={poolError} />
-		{:else if poolLoading}
-			<LoadingSkeleton rows={3} />
-		{:else}
-			<div class="pool-count">
-				<strong>{poolTasks.length}</strong>
-				<span class="muted">unlocked, unclaimed tasks</span>
+			{#if workspaceLoading}
+				<LoadingSkeleton rows={3} />
+			{:else if previewProjects.length}
+				<ul class="rows">
+					{#each previewProjects as project (project.id)}
+						<li class="row">
+							<span class="row-glyph"><svg class="ico" aria-hidden="true"><use href="#i-board" /></svg></span>
+							<div class="row-main">
+								<a class="row-title" href={`/projects/${project.id}`}>{project.name}</a>
+								<p class="row-meta">
+									{#if project.grove}<span class="gate-pill">{project.grove.name}</span>{/if}
+									<span>{project.completed_count} of {project.task_count} tasks complete</span>
+									<span>{project.role.replace('_', ' ')}</span>
+								</p>
+								<ProgressBar value={project.progress_percent} label={`${project.name} progress`} />
+							</div>
+							<span class="row-figs mono">{project.progress_percent}%</span>
+							<div class="row-action"><a class="btn btn-sm btn-ghost" href={`/projects/${project.id}`}>Open</a></div>
+						</li>
+					{/each}
+				</ul>
+			{:else}
+				<EmptyState title="No accessible projects yet" description="Create a Grove and project to begin organizing work." />
+			{/if}
+			<section class="section-gap">
+				<div class="pane-head">
+					<h2 class="pane-title">Groves</h2>
+					<span class="pane-aux mono">{projectsState.groves.length}</span>
+				</div>
+				{#if previewGroves.length}
+					<ul class="rows">
+						{#each previewGroves as grove (grove.id)}
+							<li class="row">
+								<span class="row-glyph"><svg class="ico" aria-hidden="true"><use href="#i-gate" /></svg></span>
+								<div class="row-main">
+									<a class="row-title" href="/projects">{grove.name}</a>
+									<p class="row-meta"><span>{grove.role}</span>{#if grove.description}<span>{grove.description}</span>{/if}</p>
+								</div>
+								<div class="row-action"><StatusBadge label={grove.role} tone={grove.role === 'ADMIN' ? 'accent' : 'neutral'} /></div>
+							</li>
+						{/each}
+					</ul>
+				{:else if !workspaceLoading}
+					<p class="empty">No accessible Groves yet.</p>
+				{/if}
+			</section>
+		</div>
+
+		<aside class="pane pane-side">
+			<div class="pane-head">
+				<h2 class="pane-title">Open to mine</h2>
+				<a class="pane-aux mono" href="/pool">{poolTasks.length} ready</a>
 			</div>
-			{#if previewTasks.length}
-				<ul class="task-preview">
+			{#if poolError}
+				<ErrorBanner message={poolError} />
+			{:else if poolLoading}
+				<LoadingSkeleton rows={3} />
+			{:else if previewTasks.length}
+				<ul class="rows">
 					{#each previewTasks as task (task.id)}
-						<li>
-							<button class="task-preview-link" type="button" onclick={() => (selectedTaskId = task.id)}>
-								<strong>{task.title}</strong>
-								<span class="hint">{task.project_id ? projectsState.items.find((project) => project.id === task.project_id)?.name ?? 'Project' : 'Project'} · {task.gate?.name ?? 'No gate'}</span>
-							</button>
-							<StatusBadge label={task.priority} tone={task.priority === 'CRIT' || task.priority === 'HIGH' ? 'warn' : 'neutral'} />
+						<li class="row">
+							<span class="row-glyph"><span class="prio" data-p={task.priority} aria-label={`Priority ${task.priority}`}><i></i><i></i><i></i><i></i></span></span>
+							<div class="row-main">
+								<button class="row-title" type="button" onclick={() => (selectedTaskId = task.id)}>{task.title}</button>
+								<p class="row-meta">
+									<span class="gate-pill">{task.gate?.name ?? 'No gate'}</span>
+									<span>{projectsState.items.find((project) => project.id === task.project_id)?.name ?? 'Project'}</span>
+								</p>
+							</div>
+							<span class="row-figs mono">{task.effort_points} pts</span>
 						</li>
 					{/each}
 				</ul>
 			{:else}
 				<EmptyState title="Nothing waiting in the pool" description="There are no unlocked, unclaimed tasks in the projects you can access." />
 			{/if}
-		{/if}
-	</section>
 
-	<section class="panel preview-panel">
-		<header class="preview-head">
-			<div>
-				<p class="eyebrow">Next seven days</p>
-				<h2>Schedule preview</h2>
-			</div>
-			<a class="button button-quiet" href="/schedule">Open Schedule</a>
-		</header>
-		{#if scheduleError}
-			<ErrorBanner message={scheduleError} />
-		{:else if scheduleLoading}
-			<LoadingSkeleton rows={3} />
-		{:else if previewSchedule.length}
-			<ul class="schedule-preview">
-				{#each previewSchedule as task (task.id)}
-					<li>
-						<div class="date-stamp">
-							<strong>{prettyDate(taskDate(task))}</strong>
-							<span>{task.project_id ? projectsState.items.find((project) => project.id === task.project_id)?.name ?? 'Project' : 'Project'}</span>
-						</div>
-						<a href="/schedule">{task.title}</a>
-					</li>
-				{/each}
-			</ul>
-		{:else}
-			<EmptyState title="A clear week ahead" description="No tasks have schedule dates in the next seven days." />
-		{/if}
+			<section class="section-gap">
+				<div class="pane-head">
+					<h2 class="pane-title">Schedule</h2>
+					<a class="pane-aux" href="/schedule">Open</a>
+				</div>
+				{#if scheduleError}
+					<ErrorBanner message={scheduleError} />
+				{:else if scheduleLoading}
+					<LoadingSkeleton rows={3} />
+				{:else if previewSchedule.length}
+					<ul class="rows">
+						{#each previewSchedule as task (task.id)}
+							<li class="row">
+								<span class="row-glyph"><svg class="ico" aria-hidden="true"><use href="#i-calendar" /></svg></span>
+								<div class="row-main">
+									<a class="row-title" href="/schedule">{task.title}</a>
+									<p class="row-meta">
+										<span>{prettyDate(taskDate(task))}</span>
+										<span>{projectsState.items.find((project) => project.id === task.project_id)?.name ?? 'Project'}</span>
+									</p>
+								</div>
+								<span class="row-figs mono">{task.effort_points} pts</span>
+							</li>
+						{/each}
+					</ul>
+				{:else}
+					<EmptyState title="A clear week ahead" description="No tasks have schedule dates in the next seven days." />
+				{/if}
+			</section>
+		</aside>
 	</section>
 </div>
 
@@ -259,228 +261,3 @@
 		/>
 	{/key}
 {/if}
-
-<style>
-	.dashboard-head {
-		align-items: end;
-	}
-
-	.quick-actions {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 9px;
-	}
-
-	.summary-grid {
-		display: grid;
-		grid-template-columns: repeat(2, minmax(0, 1fr));
-		gap: 14px;
-	}
-
-	.summary-card,
-	.preview-panel {
-		display: grid;
-		align-content: start;
-		gap: 18px;
-	}
-
-	.summary-heading,
-	.preview-head {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 12px;
-	}
-
-	.summary-heading h2 {
-		margin-top: 5px;
-		font: 700 var(--fs-2xl) / 1 var(--font-display);
-		letter-spacing: -0.045em;
-	}
-
-	.summary-mark {
-		display: grid;
-		width: 40px;
-		height: 40px;
-		place-items: center;
-		border: 1px solid var(--line);
-		border-radius: 50% 50% 5px 50%;
-		color: var(--accent);
-		font: 700 var(--fs-md) / 1 var(--font-display);
-		transform: rotate(-8deg);
-	}
-
-	.summary-links,
-	.project-preview,
-	.task-preview,
-	.schedule-preview {
-		display: grid;
-		margin: 0;
-		padding: 0;
-		list-style: none;
-	}
-
-	.summary-links {
-		gap: 8px;
-	}
-
-	.summary-links li,
-	.task-preview li {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 12px;
-	}
-
-	.summary-links a {
-		overflow: hidden;
-		color: var(--ink);
-		font-weight: 600;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
-
-	.project-preview {
-		gap: 13px;
-	}
-
-	.project-preview li {
-		display: grid;
-		gap: 6px;
-	}
-
-	.project-preview a {
-		display: flex;
-		justify-content: space-between;
-		gap: 12px;
-		color: var(--ink);
-		font-size: var(--fs-sm);
-	}
-
-	.project-preview strong {
-		color: var(--accent);
-		font-family: var(--font-mono);
-		font-size: var(--fs-xs);
-	}
-
-	.summary-footer {
-		display: flex;
-		justify-content: space-between;
-		padding-top: 11px;
-		border-top: 1px solid var(--line);
-		font-size: var(--fs-sm);
-		font-weight: 600;
-	}
-
-	.preview-grid {
-		display: grid;
-		grid-template-columns: repeat(2, minmax(0, 1fr));
-		gap: 14px;
-		margin-top: 14px;
-	}
-
-	.preview-head h2 {
-		margin-top: 5px;
-		font: 700 var(--fs-lg) / 1.2 var(--font-display);
-	}
-
-	.pool-count {
-		display: flex;
-		align-items: baseline;
-		gap: 9px;
-	}
-
-	.pool-count strong {
-		font: 700 var(--fs-xl) / 1 var(--font-display);
-	}
-
-	.task-preview {
-		gap: 12px;
-	}
-
-	.task-preview li {
-		padding-top: 11px;
-		border-top: 1px solid var(--line);
-	}
-
-	.task-preview-link {
-		display: grid;
-		min-width: 0;
-		gap: 3px;
-		padding: 0;
-		border: 0;
-		background: transparent;
-		color: var(--ink);
-		text-align: left;
-		cursor: pointer;
-	}
-
-	.task-preview-link:hover {
-		color: var(--accent);
-	}
-
-	.task-preview-link strong {
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
-
-	.task-preview-link .hint {
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
-
-	.schedule-preview {
-		gap: 0;
-	}
-
-	.schedule-preview li {
-		display: grid;
-		grid-template-columns: minmax(90px, 0.6fr) minmax(0, 1fr);
-		align-items: center;
-		gap: 14px;
-		padding: 11px 0;
-		border-top: 1px solid var(--line);
-	}
-
-	.date-stamp {
-		display: grid;
-		gap: 3px;
-	}
-
-	.date-stamp strong {
-		font: 600 var(--fs-xs) / 1.2 var(--font-mono);
-	}
-
-	.date-stamp span {
-		overflow: hidden;
-		color: var(--ink-3);
-		font-size: 0.68rem;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
-
-	.schedule-preview a {
-		color: var(--ink);
-		font-size: var(--fs-sm);
-		font-weight: 600;
-	}
-
-	@media (max-width: 850px) {
-		.preview-grid {
-			grid-template-columns: 1fr;
-		}
-	}
-
-	@media (max-width: 650px) {
-		.summary-grid {
-			grid-template-columns: 1fr;
-		}
-
-		.dashboard-head {
-			align-items: start;
-			flex-direction: column;
-		}
-	}
-</style>

@@ -4,6 +4,8 @@
 	import { goto } from '$app/navigation';
 	import { logout } from '#lib/api/auth';
 	import { updateTheme } from '#lib/api/settings';
+	import AuthThemeSwitcher from '#lib/components/AuthThemeSwitcher.svelte';
+	import IconSprite from '#lib/components/IconSprite.svelte';
 	import ToastHost from '#lib/components/ToastHost.svelte';
 	import SunModePicker from '#lib/components/SunModePicker.svelte';
 	import { authState, bootstrapAuth, clearAuth } from '#lib/stores/auth.svelte';
@@ -15,9 +17,8 @@
 	} from '#lib/stores/preferences.svelte';
 	import { clearWorkspace, projectsState, refreshWorkspace } from '#lib/stores/projects.svelte';
 	import { notify } from '#lib/stores/toasts.svelte';
-	import { priorities } from '#lib/api/settings';
 	import type { Theme } from '#lib/api/types';
-	import '#lib/styles/tokens.css';
+	import '#lib/styles/legacy.css';
 
 	let { children }: { children: Snippet } = $props();
 	let bootComplete = $state(false);
@@ -59,9 +60,7 @@
 		void goto(`/login?next=${encodeURIComponent(next)}`, { replaceState: true });
 	});
 
-	async function changeTheme(event: Event): Promise<void> {
-		const select = event.currentTarget as HTMLSelectElement;
-		const theme = select.value as Theme;
+	async function changeTheme(theme: Theme): Promise<void> {
 		const previous = prefsState.theme;
 		setThemeLocal(theme);
 		try {
@@ -107,103 +106,136 @@
 	/>
 </svelte:head>
 
+<IconSprite />
+<a class="skip" href="#main">Skip to content</a>
+
 {#if isPublicPath}
 	<div class="ambient-sky" aria-hidden="true"></div>
 	{@render children()}
 {:else if !bootComplete || authState.status === 'loading'}
 	<main class="loading-state" aria-live="polite">
-		<a class="brand" href="/"><span class="brand-mark" aria-hidden="true">D</span> DeleGate</a>
+		<a class="brand" href="/">
+			<svg class="ico" aria-hidden="true"><use href="#i-mark" /></svg>
+			DeleGate
+		</a>
 		<p>Opening your workspace…</p>
 	</main>
 {:else if authState.status === 'authenticated'}
 	<div class="ambient-sky" aria-hidden="true"></div>
-	<div class="app-shell">
-		<aside class="sidebar" aria-label="Workspace navigation">
-			<a class="brand" href="/" aria-label="DeleGate dashboard">
-				<span class="brand-mark" aria-hidden="true">D</span> DeleGate
-			</a>
-
-			<nav class="nav-group" aria-label="Main navigation">
-				<span class="nav-label">Workspace</span>
-				<a class="nav-link" href="/" aria-current={page.url.pathname === '/' ? 'page' : undefined}>
-					<span class="nav-glyph" aria-hidden="true">01</span> Dashboard
-				</a>
-				<a class="nav-link" href="/pool" aria-current={page.url.pathname.startsWith('/pool') ? 'page' : undefined}>
-					<span class="nav-glyph" aria-hidden="true">02</span> Pool
-				</a>
-				<a class="nav-link" href="/schedule" aria-current={page.url.pathname.startsWith('/schedule') ? 'page' : undefined}>
-					<span class="nav-glyph" aria-hidden="true">03</span> Schedule
-				</a>
-				<a class="nav-link" href="/projects" aria-current={page.url.pathname.startsWith('/projects') ? 'page' : undefined}>
-					<span class="nav-glyph" aria-hidden="true">04</span> Projects
-				</a>
-			</nav>
-
-			<section class="nav-group" aria-label="Accessible projects">
-				<span class="nav-label">Projects · {projectsState.items.length}</span>
-				<div class="sidebar-projects">
-					{#each projectsState.items as project (project.id)}
-						<a
-							class={projectsState.activeProjectId === project.id ? 'sidebar-project-link active-project' : 'sidebar-project-link'}
-							aria-current={projectsState.activeProjectId === project.id ? 'page' : undefined}
-							href={`/projects/${project.id}`}
-							title={project.name}
-						>
-							{project.name}
-						</a>
-					{:else}
-						<span class="hint" style="padding: 6px 10px">No accessible projects yet</span>
-					{/each}
-				</div>
-			</section>
-
-			<div class="sidebar-bottom">
-				<a class="nav-link" href="/profile" aria-current={page.url.pathname.startsWith('/profile') ? 'page' : undefined}>
-					<span class="nav-glyph" aria-hidden="true">P</span> Profile
-				</a>
-				<a class="nav-link" href="/settings" aria-current={page.url.pathname.startsWith('/settings') ? 'page' : undefined}>
-					<span class="nav-glyph" aria-hidden="true">S</span> Settings
-				</a>
-				<div class="sidebar-user">
-					{authState.me?.user.full_name}
-					<small>@{authState.me?.user.username}</small>
-				</div>
-				<button class="button button-quiet" type="button" onclick={signOut}>Sign out</button>
-			</div>
-		</aside>
-
-		<div class="workspace-main">
+	<div class="app">
+		<div class="main">
 			<header class="topbar">
-				<div class="topbar-title">{pageTitle}</div>
-				<div class="topbar-controls">
-					<label class="sr-only" for="quick-theme">Theme</label>
-					<select id="quick-theme" class="select quick-theme" value={prefsState.theme} onchange={changeTheme}>
-						<option value="aether">Aether</option>
-						<option value="terrace">Terrace</option>
-						<option value="mist">Mist</option>
-					</select>
-					<details class="sun-menu">
-						<summary class="button button-quiet">Sun · {prefsState.sunMode}</summary>
-						<div class="sun-panel">
+				<div class="topbar-start">
+					<a class="brand" href="/" aria-label="DeleGate dashboard">
+						<svg class="ico" aria-hidden="true"><use href="#i-mark" /></svg>
+						DeleGate
+					</a>
+
+					<details class="menu project-menu">
+						<summary class="project-summary" aria-label="Select project">
+							<span class="project-current-name">
+								{projectsState.items.find((project) => project.id === projectsState.activeProjectId)?.name ?? 'Select project'}
+							</span>
+							<svg class="ico" aria-hidden="true"><use href="#i-chevron" /></svg>
+						</summary>
+						<div class="menu-panel project-menu-panel">
+							<div class="menu-who">
+								<strong>Projects</strong>
+								<span>{projectsState.items.length} available</span>
+							</div>
+							<div class="project-menu-list">
+								{#each projectsState.items as project (project.id)}
+									<a
+										class={projectsState.activeProjectId === project.id ? 'nav-link is-active' : 'nav-link'}
+										href={`/projects/${project.id}`}
+										aria-current={projectsState.activeProjectId === project.id ? 'page' : undefined}
+									>
+										<span class="nav-link-text">{project.name}</span>
+										{#if projectsState.activeProjectId === project.id}<span class="menu-check" aria-hidden="true">✓</span>{/if}
+									</a>
+								{:else}
+									<span class="hint project-empty">No accessible projects yet</span>
+								{/each}
+							</div>
+							<div class="menu-rule"></div>
+							<a class="nav-link" href="/projects?create=grove">
+								<svg class="ico" aria-hidden="true"><use href="#i-plus" /></svg>
+								<span class="nav-link-text">New Grove</span>
+							</a>
+						</div>
+					</details>
+
+					<nav class="topbar-nav" aria-label="Main navigation">
+						<a class="nav-link" href="/" aria-label="Dashboard" aria-current={page.url.pathname === '/' ? 'page' : undefined}>
+							<svg class="ico" aria-hidden="true"><use href="#i-mark" /></svg>
+							<span class="nav-link-text">Dashboard</span>
+						</a>
+						<a class="nav-link" href="/pool" aria-label="Task Pool" aria-current={page.url.pathname.startsWith('/pool') ? 'page' : undefined}>
+							<svg class="ico" aria-hidden="true"><use href="#i-gate" /></svg>
+							<span class="nav-link-text">Pool</span>
+						</a>
+						<a class="nav-link" href="/schedule" aria-label="Schedule" aria-current={page.url.pathname.startsWith('/schedule') ? 'page' : undefined}>
+							<svg class="ico" aria-hidden="true"><use href="#i-calendar" /></svg>
+							<span class="nav-link-text">Schedule</span>
+						</a>
+						<a class="nav-link" href="/projects" aria-label="Projects" aria-current={page.url.pathname.startsWith('/projects') ? 'page' : undefined}>
+							<svg class="ico" aria-hidden="true"><use href="#i-board" /></svg>
+							<span class="nav-link-text">Projects</span>
+						</a>
+					</nav>
+				</div>
+
+				<div class="topbar-tools">
+					<details class="menu sun-menu">
+						<summary aria-label="Time of day">
+							<svg class="ico ico-sun" aria-hidden="true" viewBox="0 0 24 24">
+								<circle cx="12" cy="12" r="4" />
+								<path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4" />
+							</svg>
+							<span class="menu-name">Sun · {prefsState.sunMode}</span>
+						</summary>
+						<div class="menu-panel sun-panel">
+							<p class="sun-head"><strong>Time of day</strong><span>Following your local sun</span></p>
 							<SunModePicker />
+						</div>
+					</details>
+					<AuthThemeSwitcher onThemeChange={changeTheme} />
+					<details class="menu">
+						<summary aria-label="Account menu">
+							<span class="menu-name">{authState.me?.user.full_name || authState.me?.user.username}</span>
+							<svg class="ico" aria-hidden="true"><use href="#i-chevron" /></svg>
+						</summary>
+						<div class="menu-panel">
+							<div class="menu-who">
+								<strong>{authState.me?.user.full_name || authState.me?.user.username}</strong>
+								<span>@{authState.me?.user.username}</span>
+							</div>
+							<a class="nav-link" href="/profile" aria-current={page.url.pathname.startsWith('/profile') ? 'page' : undefined}>
+								<svg class="ico" aria-hidden="true"><use href="#i-user" /></svg> Profile
+							</a>
+							<a class="nav-link" href="/settings" aria-current={page.url.pathname.startsWith('/settings') ? 'page' : undefined}>
+								<svg class="ico" aria-hidden="true"><use href="#i-sliders" /></svg> Settings
+							</a>
+							<div class="menu-rule"></div>
+							<button class="nav-link" type="button" onclick={signOut}>
+								<svg class="ico" aria-hidden="true"><use href="#i-out" /></svg> Sign out
+							</button>
 						</div>
 					</details>
 				</div>
 			</header>
-			<main id="main" class="content">
-				{@render children()}
-			</main>
+			<main id="main">{@render children()}</main>
 		</div>
 	</div>
 {:else if authState.status === 'error'}
-	<main class="loading-state">
+	<main id="main" class="loading-state">
 		<h1 class="page-title">DeleGate is not responding</h1>
 		<p class="muted">{authState.error}</p>
-		<button class="button" type="button" onclick={retryBootstrap}>Retry connection</button>
+		<button class="btn" type="button" onclick={retryBootstrap}>Retry connection</button>
 		<a href="/login">Continue to sign in</a>
 	</main>
 {:else}
-	<main class="loading-state" aria-live="polite">
+	<main id="main" class="loading-state" aria-live="polite">
 		<p>Taking you to sign in…</p>
 	</main>
 {/if}
@@ -211,51 +243,82 @@
 <ToastHost />
 
 <style>
-	.sr-only {
-		position: absolute;
-		width: 1px;
-		height: 1px;
-		overflow: hidden;
-		clip: rect(0, 0, 0, 0);
+	.project-empty {
+		display: block;
+		padding: 6px 10px;
+	}
+
+	.topbar-nav {
+		display: flex;
+		align-items: center;
+		gap: 2px;
+		min-width: 0;
+	}
+
+	.topbar-nav .nav-link {
+		width: auto;
 		white-space: nowrap;
 	}
 
-	.quick-theme {
-		width: auto;
-		min-width: 116px;
-		min-height: 34px;
-		padding-top: 5px;
-		padding-bottom: 5px;
-	}
-
-	.sidebar-project-link.active-project {
-		background: var(--accent-soft);
-		color: var(--accent);
-	}
-
-	.sun-menu {
-		position: relative;
-	}
-
-	.sun-menu summary {
-		list-style: none;
-	}
-
-	.sun-menu summary::-webkit-details-marker {
-		display: none;
+	.topbar-tools {
+		display: flex;
+		align-items: center;
+		gap: 16px;
 	}
 
 	.sun-panel {
-		position: absolute;
-		z-index: 20;
-		top: calc(100% + 10px);
 		right: 0;
-		width: min(390px, calc(100vw - 32px));
-		padding: 15px;
-		border: 1px solid var(--line);
-		border-radius: var(--r-lg);
-		background: var(--glass);
-		backdrop-filter: var(--glass-blur);
-		box-shadow: 0 16px 36px color-mix(in srgb, var(--ink) 15%, transparent);
+		width: min(390px, calc(100vw - 28px));
+	}
+
+	.sun-head {
+		display: flex;
+		justify-content: space-between;
+		gap: 12px;
+		margin-bottom: 12px;
+		font-size: var(--fs-sm);
+	}
+
+	.sun-head span {
+		color: var(--ink-3);
+		font-size: var(--fs-xs);
+	}
+
+	.loading-state {
+		display: grid;
+		min-height: 100vh;
+		place-content: center;
+		gap: 16px;
+		padding: 24px;
+		text-align: center;
+	}
+
+	.loading-state .brand {
+		justify-content: center;
+	}
+
+	@media (max-width: 1000px) {
+		.topbar-nav .nav-link-text {
+			display: none;
+		}
+
+		.topbar-nav .nav-link {
+			padding-inline: 8px;
+		}
+	}
+
+	@media (max-width: 720px) {
+		.topbar-start {
+			gap: 8px;
+		}
+
+		.topbar-nav {
+			gap: 0;
+		}
+
+		.topbar-tools {
+			gap: 8px;
+		}
+
 	}
 </style>

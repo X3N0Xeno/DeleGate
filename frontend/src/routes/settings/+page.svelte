@@ -113,6 +113,7 @@
 	<title>Settings · DeleGate</title>
 </svelte:head>
 
+<div class="page page-narrow">
 <header class="page-head">
 	<div>
 		<p class="eyebrow">Your workspace</p>
@@ -124,30 +125,30 @@
 {#if loading}
 	<p class="muted" aria-live="polite">Loading settings…</p>
 {:else if errorMessage}
-	<div class="alert" role="alert">{errorMessage}</div>
+	<div class="note note-danger" role="alert">{errorMessage}</div>
 {:else if settings}
-	<form class="settings-form" onsubmit={savePreferences}>
-		<section class="setting-section">
+	<form class="ledger-form" onsubmit={savePreferences}>
+		<section class="setting">
 			<div>
-				<h2>Theme</h2>
-				<p>Choose a palette. The sun moves through each one throughout the day.</p>
+				<h2 class="setting-title">Theme</h2>
+				<p class="setting-desc">The palette follows the sun by default. Changes apply right away and follow you to other devices.</p>
 			</div>
-			<div class="setting-controls">
+			<div class="setting-body">
 				<ThemeChoices />
 				<div class="field">
-					<span class="field-label">Time of day</span>
+					<span class="label">Time of day</span>
 					<SunModePicker />
 					<span class="hint">Preview is saved in this browser only.</span>
 				</div>
 			</div>
 		</section>
 
-		<section class="setting-section">
+		<section class="setting">
 			<div>
-				<h2>Workflow</h2>
-				<p>Set the defaults used when you dispatch work.</p>
+				<h2 class="setting-title">Workflow</h2>
+				<p class="setting-desc">Default task settings for your workspace.</p>
 			</div>
-			<div class="setting-controls">
+			<div class="setting-body">
 				<div class="field">
 					<label for="default_priority">Default task priority</label>
 					<select
@@ -181,12 +182,12 @@
 			</div>
 		</section>
 
-		<section class="setting-section">
+		<section class="setting">
 			<div>
-				<h2>Notifications</h2>
-				<p>Choose what reaches your inbox.</p>
+				<h2 class="setting-title">Notifications</h2>
+				<p class="setting-desc">Choose what reaches your inbox.</p>
 			</div>
-			<div class="setting-controls">
+			<div class="setting-body">
 				<label class="toggle-row">
 					<span><strong>Email notifications</strong><span class="hint">Updates about work assigned to you</span></span>
 					<span class="switch">
@@ -203,22 +204,22 @@
 				</label>
 			</div>
 		</section>
-		<div class="form-actions">
-			<button class="button" type="submit" disabled={savingPreferences}>
+		<div class="setting-foot">
+			<button class="btn" type="submit" disabled={savingPreferences}>
 				{savingPreferences ? 'Saving…' : 'Save preferences'}
 			</button>
 		</div>
 	</form>
 
-	<form class="password-form" onsubmit={savePassword}>
-		<section class="setting-section">
+	<form class="ledger-form" onsubmit={savePassword}>
+		<section class="setting">
 			<div>
-				<h2>Password</h2>
-				<p>Use at least eight characters. You will stay signed in on this device.</p>
+				<h2 class="setting-title">Password</h2>
+				<p class="setting-desc">Use at least 8 characters. You will stay signed in on this device.</p>
 			</div>
-			<div class="setting-controls">
+			<div class="setting-body">
 				{#if passwordErrors.length}
-					<div class="alert" role="alert">
+					<div class="note note-danger" role="alert">
 						<ul>
 							{#each passwordErrors as error}<li>{error}</li>{/each}
 						</ul>
@@ -261,31 +262,11 @@
 				</div>
 			</div>
 		</section>
-		<div class="form-actions">
-			<button class="button" type="submit" disabled={savingPassword}>
+		<div class="setting-foot">
+			<button class="btn" type="submit" disabled={savingPassword}>
 				{savingPassword ? 'Updating…' : 'Update password'}
 			</button>
 		</div>
 	</form>
 {/if}
-
-<style>
-	.settings-form {
-		margin-top: 14px;
-	}
-
-	.password-form {
-		margin-top: 46px;
-	}
-
-	.form-actions {
-		display: flex;
-		padding-top: 24px;
-		border-top: 1px solid var(--line);
-	}
-
-	.alert ul {
-		margin: 0;
-		padding-left: 18px;
-	}
-</style>
+</div>

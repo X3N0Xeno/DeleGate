@@ -1,0 +1,453 @@
+/* ==========================================================================
+   Solarpunk colour layer
+   circadian.js writes nine raw palette values onto <html>:
+     --bg-canvas --bg-surface --bg-elevated --border-hairline
+     --text-primary --text-secondary --accent-primary --accent-solar
+     --ambient-sky-glow
+   Everything below turns those into the semantic tokens the components use.
+   Theme: <html data-solarpunk-theme="aether|terrace|mist">
+   Phase: <html data-phase="dawn|day|golden|night">
+   ========================================================================== */
+
+/* Registered so the browser can ease them. circadian.js sets a new value every
+   minute and the 1.2s transition below turns that into a slow drift. */
+@property --bg-canvas        { syntax: "<color>"; inherits: true; initial-value: #F7F6F0; }
+@property --bg-surface       { syntax: "<color>"; inherits: true; initial-value: #FDFCF8; }
+@property --bg-elevated      { syntax: "<color>"; inherits: true; initial-value: #EFEEE5; }
+@property --border-hairline  { syntax: "<color>"; inherits: true; initial-value: #DDDCCE; }
+@property --text-primary     { syntax: "<color>"; inherits: true; initial-value: #14231C; }
+@property --text-secondary   { syntax: "<color>"; inherits: true; initial-value: #3F5247; }
+@property --accent-primary   { syntax: "<color>"; inherits: true; initial-value: #1F5E45; }
+@property --accent-solar     { syntax: "<color>"; inherits: true; initial-value: #C88A2B; }
+@property --ambient-sky-glow { syntax: "<color>"; inherits: true; initial-value: #FBE8B8; }
+@property --ink-3            { syntax: "<color>"; inherits: true; initial-value: #4B5D52; }
+@property --signal-ink       { syntax: "<color>"; inherits: true; initial-value: #6B5016; }
+@property --danger           { syntax: "<color>"; inherits: true; initial-value: #8E2F23; }
+@property --sun-x            { syntax: "<percentage>"; inherits: true; initial-value: 78%; }
+@property --sun-y            { syntax: "<percentage>"; inherits: true; initial-value: -12%; }
+@property --sun-angle        { syntax: "<angle>"; inherits: true; initial-value: 175deg; }
+
+:root {
+  /* Fallbacks for a browser with scripting off: Aether Atrium, solar day */
+  --bg-canvas: #F7F6F0; --bg-surface: #FDFCF8; --bg-elevated: #EFEEE5; --border-hairline: #DDDCCE;
+  --text-primary: #14231C; --text-secondary: #3F5247;
+  --accent-primary: #1F5E45; --accent-solar: #C88A2B; --ambient-sky-glow: #FBE8B8;
+  --on-accent: #FFFFFF;
+  --sun-x: 78%;
+  --sun-y: -12%;
+  --sun-angle: 175deg;
+
+  /* Semantic tokens. --ink-3, --signal-ink and --danger are solved by circadian.js
+     (contrast-checked at every hour); the values here are the no-script fallback. */
+  --bg: var(--bg-canvas);
+  --surface: var(--bg-surface);
+  --sunken: var(--bg-elevated);
+  --line: var(--border-hairline);
+  --line-strong: color-mix(in srgb, var(--border-hairline) 62%, var(--text-secondary));
+  --ink: var(--text-primary);
+  --ink-2: var(--text-secondary);
+  --ink-3: color-mix(in srgb, var(--text-secondary) 90%, var(--bg-canvas));
+  --accent: var(--accent-primary);
+  --accent-hover: color-mix(in srgb, var(--accent-primary) 80%, var(--text-primary));
+  --accent-soft: color-mix(in srgb, var(--accent-primary) 11%, var(--bg-surface));
+  --signal: var(--accent-solar);
+  --signal-ink: color-mix(in srgb, var(--accent-solar) 52%, var(--text-primary));
+  --signal-soft: color-mix(in srgb, var(--accent-solar) 15%, var(--bg-surface));
+  --danger: color-mix(in srgb, #C0392B 68%, var(--text-primary));
+  --danger-soft: color-mix(in srgb, #C0392B 12%, var(--bg-surface));
+
+  /* Glass: translucent panes that let the sky glow show through */
+  --glass: color-mix(in srgb, var(--bg-surface) 74%, transparent);
+  --glass-blur: blur(14px) saturate(1.15);
+
+  color-scheme: light;
+}
+
+:root[data-phase="night"] { color-scheme: dark; }
+
+/* ---- Easing between palettes (armed after first paint; see circadian.js) --- */
+:root.sun-ready {
+  transition:
+    --bg-canvas 1.2s ease, --bg-surface 1.2s ease, --bg-elevated 1.2s ease,
+    --border-hairline 1.2s ease, --text-primary 1.2s ease, --text-secondary 1.2s ease,
+    --accent-primary 1.2s ease, --accent-solar 1.2s ease, --ambient-sky-glow 1.2s ease,
+    --ink-3 1.2s ease, --signal-ink 1.2s ease, --danger 1.2s ease,
+    --sun-x 1.2s ease, --sun-y 1.2s ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root.sun-ready { transition: none; }
+}
+
+/* ---- Ambient sky: circadian atmospheric gradient following solar time ----- */
+.ambient-sky {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+  background:
+    radial-gradient(78rem 45rem at var(--sun-x, 78%) var(--sun-y, -12%), color-mix(in srgb, var(--ambient-sky-glow) 36%, transparent), transparent 72%),
+    radial-gradient(56rem 36rem at calc(100% - var(--sun-x, 78%)) calc(100% - var(--sun-y, -12%)), color-mix(in srgb, var(--accent-primary) 8%, transparent), transparent 70%),
+    radial-gradient(65rem 40rem at 50% 50%, color-mix(in srgb, var(--accent-solar) 5%, transparent), transparent 65%);
+  transition: opacity 1.2s ease, filter 1.2s ease;
+}
+
+/* Solarpunk Geodesic Biosphere Canopy Lattice */
+.ambient-sky::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--accent) 26%, transparent) 1.5px, transparent 1.5px),
+    linear-gradient(60deg, color-mix(in srgb, var(--border-hairline) 30%, transparent) 1px, transparent 1px),
+    linear-gradient(-60deg, color-mix(in srgb, var(--border-hairline) 30%, transparent) 1px, transparent 1px);
+  background-size: 56px 56px, 56px 32.33px, 56px 32.33px;
+  background-position: center top;
+  opacity: 0.42;
+  mask-image: radial-gradient(ellipse 95% 65% at 50% 12%, black 20%, transparent 80%);
+  -webkit-mask-image: radial-gradient(ellipse 95% 65% at 50% 12%, black 20%, transparent 80%);
+  transition: opacity 1.2s ease;
+}
+
+:root[data-phase="night"] .ambient-sky::before {
+  opacity: 0.26;
+  background-image:
+    radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--accent) 35%, transparent) 1.5px, transparent 1.5px),
+    linear-gradient(60deg, color-mix(in srgb, var(--border-hairline) 22%, transparent) 1px, transparent 1px),
+    linear-gradient(-60deg, color-mix(in srgb, var(--border-hairline) 22%, transparent) 1px, transparent 1px);
+}
+
+:root[data-phase="dawn"] .ambient-sky {
+  background:
+    radial-gradient(74rem 48rem at var(--sun-x, 80%) var(--sun-y, 60%), color-mix(in srgb, var(--ambient-sky-glow) 44%, transparent), transparent 75%),
+    radial-gradient(55rem 38rem at 14% 14%, color-mix(in srgb, var(--accent-primary) 9%, transparent), transparent 70%),
+    radial-gradient(80rem 26rem at 50% 100%, color-mix(in srgb, var(--accent-solar) 14%, transparent), transparent 70%),
+    linear-gradient(var(--sun-angle, 138deg), color-mix(in srgb, var(--ambient-sky-glow) 10%, transparent) 0%, transparent 60%);
+}
+
+:root[data-phase="day"] .ambient-sky {
+  background:
+    radial-gradient(82rem 44rem at var(--sun-x, 52%) var(--sun-y, -14%), color-mix(in srgb, var(--ambient-sky-glow) 36%, transparent), transparent 72%),
+    radial-gradient(62rem 34rem at 18% -8%, color-mix(in srgb, var(--accent-primary) 8%, transparent), transparent 70%),
+    radial-gradient(90rem 40rem at 50% 0%, color-mix(in srgb, var(--accent-solar) 6%, transparent), transparent 65%),
+    linear-gradient(180deg, color-mix(in srgb, var(--ambient-sky-glow) 8%, transparent) 0%, transparent 45%);
+}
+
+:root[data-phase="golden"] .ambient-sky {
+  background:
+    radial-gradient(76rem 48rem at var(--sun-x, 20%) var(--sun-y, 56%), color-mix(in srgb, var(--ambient-sky-glow) 46%, transparent), transparent 75%),
+    radial-gradient(60rem 40rem at 88% 18%, color-mix(in srgb, var(--accent-solar) 18%, transparent), transparent 72%),
+    radial-gradient(68rem 32rem at 45% 95%, color-mix(in srgb, var(--accent-primary) 9%, transparent), transparent 70%),
+    linear-gradient(var(--sun-angle, 240deg), color-mix(in srgb, var(--accent-solar) 14%, transparent) 0%, color-mix(in srgb, var(--ambient-sky-glow) 8%, transparent) 35%, transparent 70%);
+}
+
+:root[data-phase="night"] .ambient-sky {
+  background:
+    radial-gradient(68rem 40rem at 50% -14%, color-mix(in srgb, var(--ambient-sky-glow) 28%, transparent), transparent 75%),
+    radial-gradient(58rem 42rem at 92% 106%, color-mix(in srgb, var(--accent-primary) 22%, transparent), transparent 72%),
+    radial-gradient(50rem 36rem at 8% 96%, color-mix(in srgb, var(--accent-solar) 15%, transparent), transparent 70%),
+    radial-gradient(100rem 60rem at 50% 50%, transparent 40%, color-mix(in srgb, var(--bg-canvas) 80%, #000) 100%);
+}
+
+/* Fallback base sky on body */
+body {
+  background: var(--bg);
+}
+
+/* ---- Cursor spotlight: subtle ambient gradient following the pointer ----- */
+.cursor-glow {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 10050;
+  opacity: 0;
+  transition: opacity 0.35s ease;
+  background: radial-gradient(
+    140px circle at var(--cursor-x, -1000px) var(--cursor-y, -1000px),
+    color-mix(in srgb, var(--accent) 7.5%, transparent) 0%,
+    color-mix(in srgb, var(--ambient-sky-glow) 3.5%, transparent) 40%,
+    transparent 75%
+  );
+}
+
+body.has-cursor .cursor-glow {
+  opacity: 1;
+}
+
+:root[data-phase="dawn"] .cursor-glow {
+  background: radial-gradient(
+    140px circle at var(--cursor-x, -1000px) var(--cursor-y, -1000px),
+    color-mix(in srgb, var(--ambient-sky-glow) 9%, transparent) 0%,
+    color-mix(in srgb, var(--accent) 5%, transparent) 40%,
+    transparent 75%
+  );
+}
+
+:root[data-phase="day"] .cursor-glow {
+  background: radial-gradient(
+    140px circle at var(--cursor-x, -1000px) var(--cursor-y, -1000px),
+    color-mix(in srgb, var(--accent) 7%, transparent) 0%,
+    color-mix(in srgb, var(--ambient-sky-glow) 3.5%, transparent) 40%,
+    transparent 75%
+  );
+}
+
+:root[data-phase="golden"] .cursor-glow {
+  background: radial-gradient(
+    140px circle at var(--cursor-x, -1000px) var(--cursor-y, -1000px),
+    color-mix(in srgb, var(--signal) 8%, transparent) 0%,
+    color-mix(in srgb, var(--ambient-sky-glow) 4%, transparent) 40%,
+    transparent 75%
+  );
+}
+
+:root[data-phase="night"] .cursor-glow {
+  background: radial-gradient(
+    150px circle at var(--cursor-x, -1000px) var(--cursor-y, -1000px),
+    color-mix(in srgb, var(--accent) 13%, transparent) 0%,
+    color-mix(in srgb, var(--ambient-sky-glow) 5.5%, transparent) 40%,
+    transparent 75%
+  );
+}
+
+/* ---- Solarpunk dot cursor ------------------------------------------------- */
+.cursor-dot {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 6px;
+  height: 6px;
+  margin: -3px 0 0 -3px;
+  border-radius: 50%;
+  background: var(--accent);
+  pointer-events: none;
+  z-index: 10100;
+  opacity: 0;
+  will-change: transform;
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--bg-surface) 85%, transparent),
+    0 0 8px color-mix(in srgb, var(--accent) 50%, transparent);
+  transition:
+    opacity 0.2s ease,
+    width 0.16s cubic-bezier(0.16, 1, 0.3, 1),
+    height 0.16s cubic-bezier(0.16, 1, 0.3, 1),
+    margin 0.16s cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 0.16s ease,
+    border-color 0.16s ease,
+    box-shadow 0.16s ease;
+}
+
+body.has-cursor .cursor-dot {
+  opacity: 1;
+}
+
+/* Hovering over clickable items: dot expands to an interactive targeting ring */
+body.cursor-is-hover .cursor-dot {
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  border: 1.5px solid var(--accent);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--bg-surface) 60%, transparent),
+    0 0 10px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+/* Clicking / active state */
+body.cursor-is-down .cursor-dot {
+  width: 4px;
+  height: 4px;
+  margin: -2px 0 0 -2px;
+  background: var(--signal);
+  border: none;
+  box-shadow: 0 0 6px var(--signal);
+}
+
+/* Inside text fields: native text cursor handles caret */
+body.cursor-is-text .cursor-dot {
+  opacity: 0;
+}
+
+/* Replace OS cursor with the dot on desktop hover environments */
+@media (hover: hover) {
+  body.has-cursor,
+  body.has-cursor a,
+  body.has-cursor button,
+  body.has-cursor [role="button"],
+  body.has-cursor [role="radio"],
+  body.has-cursor summary,
+  body.has-cursor label,
+  body.has-cursor select,
+  body.has-cursor .pill,
+  body.has-cursor .gate-pill,
+  body.has-cursor .row,
+  body.has-cursor .row-title {
+    cursor: none !important;
+  }
+
+  body.has-cursor input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]),
+  body.has-cursor textarea,
+  body.has-cursor [contenteditable] {
+    cursor: text !important;
+  }
+}
+
+@media (hover: none), (prefers-reduced-motion: reduce) {
+  .cursor-glow, .cursor-dot { display: none !important; }
+}
+
+/* ---- Night: the glass gets a little more body so text stays crisp ---------- */
+:root[data-phase="night"] { --glass: color-mix(in srgb, var(--bg-surface) 82%, transparent); }
+
+/* ==========================================================================
+   Controls and motion
+   ========================================================================== */
+
+/* Sun popover */
+.sun-menu > summary { gap: 8px; }
+.sun-menu .ico-sun {
+  width: 16px; height: 16px; flex: none; color: var(--signal-ink);
+  fill: color-mix(in srgb, var(--accent-solar) 30%, transparent);
+  stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; transition: none;
+}
+.sun-menu[open] > summary .ico-sun { transform: none; }
+.sun-panel {
+  min-width: 270px; padding: 16px;
+  background: color-mix(in srgb, var(--surface) 90%, transparent);
+  -webkit-backdrop-filter: blur(20px) saturate(1.4);
+  backdrop-filter: blur(20px) saturate(1.4);
+  border: 1px solid color-mix(in srgb, var(--line) 70%, var(--accent));
+  border-radius: var(--r-lg);
+  box-shadow: 0 16px 36px -8px color-mix(in srgb, var(--ink) 18%, transparent), inset 0 1px 0 0 rgba(255, 255, 255, 0.4);
+}
+.sun-head { display: flex; flex-direction: column; gap: 2px; margin-bottom: 12px; }
+.sun-head strong { font-family: var(--font-display); font-size: var(--fs-sm); font-weight: 700; letter-spacing: -0.01em; }
+.sun-head span, .sun-pills + .hint { font-size: var(--fs-xs); color: var(--ink-3); }
+
+.sun-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+.pill {
+  height: 28px; padding: 0 12px;
+  border: 1px solid color-mix(in srgb, var(--line) 80%, var(--accent));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface) 60%, transparent);
+  color: var(--ink-2);
+  font: 600 var(--fs-xs) / 1 var(--font-display);
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.25);
+  transition: background var(--dur-fast), border-color var(--dur-fast), color var(--dur-fast), transform var(--dur-fast), box-shadow var(--dur-fast);
+}
+.pill small { margin-left: 4px; font-size: inherit; color: var(--ink-3); font-family: var(--font-sans); }
+.pill:hover {
+  background: var(--sunken); color: var(--ink);
+  border-color: var(--accent);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 30%, transparent);
+}
+.pill:active { transform: scale(0.96); }
+.pill[aria-checked="true"] {
+  background: var(--accent-soft); border-color: var(--accent); color: var(--accent);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 45%, transparent), inset 0 1px 0 0 rgba(255, 255, 255, 0.4);
+}
+.pill[aria-checked="true"] small { color: inherit; }
+.pill:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Gate pill and project pill in task rows */
+.gate-pill {
+  display: inline-flex; align-items: center; height: 20px; padding: 0 8px;
+  border: 1px solid color-mix(in srgb, var(--line-strong) 80%, var(--accent));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface) 75%, transparent);
+  font: 600 var(--fs-xs) / 1 var(--font-mono); color: var(--ink-2);
+  box-shadow: 0 0 4px color-mix(in srgb, var(--accent) 15%, transparent);
+  transition: border-color var(--dur-fast), color var(--dur-fast), box-shadow var(--dur-fast);
+}
+.gate-pill:hover {
+  border-color: var(--accent); color: var(--accent);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 35%, transparent);
+}
+
+.project-pill {
+  display: inline-flex; align-items: center; height: 20px; padding: 0 8px;
+  border: 1px solid color-mix(in srgb, var(--line) 80%, var(--accent-solar));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface) 80%, var(--accent-solar) 8%);
+  font: 500 var(--fs-xs) / 1 var(--font-mono);
+  color: var(--signal-ink);
+  box-shadow: 0 0 4px color-mix(in srgb, var(--accent-solar) 10%, transparent);
+}
+
+.flag-subquery {
+  border-color: color-mix(in srgb, var(--accent) 70%, transparent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent);
+}
+
+/* Optimistic UI spring & ripple */
+.btn {
+  position: relative;
+  transition: background var(--dur-fast), border-color var(--dur-fast), color var(--dur-fast), transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow var(--dur-fast);
+}
+.btn:active {
+  transform: scale(0.94);
+}
+.btn[aria-busy="true"] {
+  position: relative;
+  pointer-events: none;
+  opacity: 0.88;
+  animation: pulseGlow 1.2s infinite ease-in-out;
+}
+@keyframes pulseGlow {
+  0%, 100% { box-shadow: 0 0 4px var(--accent); }
+  50% { box-shadow: 0 0 16px var(--accent); }
+}
+
+/* Solarpunk Headings Typography */
+h1, h2, h3, h4,
+.brand,
+.page-title,
+.pane-title,
+.drawer-title,
+.gate-name,
+.group-name {
+  font-family: var(--font-display);
+}
+
+/* Glasshouse surfaces: 14px blur on every translucent pane */
+.topbar, .drawer-panel, .menu-panel {
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+}
+.drawer-panel { background: var(--glass); }
+.menu-panel { background: color-mix(in srgb, var(--bg-surface) 93%, transparent); }
+
+/* Slide-over easing */
+.drawer-panel { transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1); }
+@media (prefers-reduced-motion: reduce) { .drawer-panel { transition: none; } }
+
+/* Tactile presses */
+.btn, .icon-btn, .swatch, .theme-opt { transition-property: background, border-color, color, transform; }
+.btn:active, .icon-btn:active { transform: translateY(1px) scale(0.98); }
+.theme-opt:active { transform: scale(0.985); }
+
+/* Staggered entrance: one gentle rise, then still */
+@keyframes riseIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .js .gates .gate,
+  .js .rows > .row,
+  .js .pane-side ul > .row,
+  .js .setting,
+  .js .page-head,
+  .js .stats,
+  .js .auth-form > * {
+    animation: riseIn 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .js .page-head { animation-delay: 0ms; }
+  .js .gates .gate:nth-child(2), .js .rows > .row:nth-child(2), .js .pane-side ul > .row:nth-child(2), .js .setting:nth-of-type(2), .js .auth-form > :nth-child(2) { animation-delay: 60ms; }
+  .js .gates .gate:nth-child(3), .js .rows > .row:nth-child(3), .js .pane-side ul > .row:nth-child(3), .js .setting:nth-of-type(3), .js .auth-form > :nth-child(3) { animation-delay: 120ms; }
+  .js .gates .gate:nth-child(4), .js .rows > .row:nth-child(4), .js .pane-side ul > .row:nth-child(4), .js .setting:nth-of-type(4), .js .auth-form > :nth-child(4) { animation-delay: 180ms; }
+  .js .gates .gate:nth-child(n+5), .js .rows > .row:nth-child(n+5), .js .pane-side ul > .row:nth-child(n+5), .js .setting:nth-of-type(n+5), .js .auth-form > :nth-child(n+5) { animation-delay: 240ms; }
+}

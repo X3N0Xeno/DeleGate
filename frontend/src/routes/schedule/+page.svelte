@@ -54,6 +54,7 @@
 	let startOnlyCount = $derived(filteredTasks.filter((task) => task.start_date && !task.due_date).length);
 	let dueOnlyCount = $derived(filteredTasks.filter((task) => task.due_date && !task.start_date).length);
 	let monthDays = $derived(makeMonthGrid(startInput));
+	let monthWeeks = $derived(Array.from({ length: 6 }, (_, index) => monthDays.slice(index * 7, index * 7 + 7)));
 	let agendaDates = $derived(makeAgendaDates(filteredTasks, startInput, endInput));
 
 	onMount(async () => {
@@ -266,6 +267,7 @@
 	<title>Schedule · DeleGate</title>
 </svelte:head>
 
+<div class="page">
 <header class="page-head schedule-head">
 	<div>
 		<p class="eyebrow">Time and milestones</p>
@@ -273,16 +275,20 @@
 		<p class="page-sub">See dated work across the projects you can access, then open a task for its full details.</p>
 	</div>
 	<div class="view-toggle" role="group" aria-label="Schedule view">
-		<button class={['button button-quiet', view === 'month' && 'active']} type="button" aria-pressed={view === 'month'} onclick={() => (view = 'month')}>Month</button>
-		<button class={['button button-quiet', view === 'agenda' && 'active']} type="button" aria-pressed={view === 'agenda'} onclick={() => (view = 'agenda')}>Agenda</button>
+		<button class={['btn btn-quiet', view === 'month' && 'active']} type="button" aria-pressed={view === 'month'} onclick={() => (view = 'month')}>Month</button>
+		<button class={['btn btn-quiet', view === 'agenda' && 'active']} type="button" aria-pressed={view === 'agenda'} onclick={() => (view = 'agenda')}>Agenda</button>
 	</div>
 </header>
 
-<section class="schedule-controls panel" aria-label="Schedule filters and date range">
+<section class="schedule-controls sheet-section" aria-label="Schedule filters and date range">
 	<div class="period-controls">
-		<button class="button button-quiet icon-button" type="button" aria-label="Previous period" onclick={() => void changePeriod(-1)}>‹</button>
-		<button class="button button-quiet today-button" type="button" onclick={() => void goToToday()}>Today</button>
-		<button class="button button-quiet icon-button" type="button" aria-label="Next period" onclick={() => void changePeriod(1)}>›</button>
+		<button class="btn btn-quiet icon-button previous-period" type="button" aria-label="Previous period" onclick={() => void changePeriod(-1)}>
+			<svg class="ico" aria-hidden="true"><use href="#i-chevron" /></svg>
+		</button>
+		<button class="btn btn-quiet today-button" type="button" onclick={() => void goToToday()}>Today</button>
+		<button class="btn btn-quiet icon-button next-period" type="button" aria-label="Next period" onclick={() => void changePeriod(1)}>
+			<svg class="ico" aria-hidden="true"><use href="#i-chevron" /></svg>
+		</button>
 		<h2 class="period-label">{view === 'month' ? monthLabel(startInput) : `${formatDate(startInput)} – ${formatDate(endInput)}`}</h2>
 	</div>
 	<form class="range-form" onsubmit={applyRange}>
@@ -294,7 +300,7 @@
 			<span>End date</span>
 			<input class="input" type="date" bind:value={endInput} required />
 		</label>
-		<button class="button button-quiet apply-button" type="submit" disabled={loading}>Apply range</button>
+		<button class="btn btn-quiet apply-button" type="submit" disabled={loading}>Apply range</button>
 	</form>
 	<label class="field project-filter">
 		<span>Project</span>
@@ -307,7 +313,7 @@
 	</label>
 </section>
 
-<section class="filter-panel panel" aria-label="Task filters">
+<section class="filter-panel sheet-section" aria-label="Task filters">
 	<label class="check-filter">
 		<input type="checkbox" bind:checked={mineOnly} />
 		<span>Mine only</span>
@@ -351,90 +357,92 @@
 		title={schedule?.tasks.length ? 'No tasks match these filters' : 'Nothing scheduled in this range'}
 		description={schedule?.tasks.length ? 'Adjust the project, status, Mine only, or Blocked filters.' : 'No dated tasks were returned for this project and date range.'}
 	>
-		{#if selectedStatuses.length !== statuses.length}<button class="button button-quiet" type="button" onclick={showAllStatuses}>Show all statuses</button>{/if}
+		{#if selectedStatuses.length !== statuses.length}<button class="btn btn-quiet" type="button" onclick={showAllStatuses}>Show all statuses</button>{/if}
 	</EmptyState>
 {:else if view === 'month' && !rangeSpansMonths}
-	<section class="month-area panel" aria-label={`${monthLabel(startInput)} calendar`}>
-		<div class="weekday-row" aria-hidden="true">
-			{#each weekdays as weekday (weekday)}<span>{weekday}</span>{/each}
-		</div>
-		<div class="month-grid">
-			{#each monthDays as date (date)}
-				<section
-					class={[
-						'day-cell',
-						date.slice(0, 7) !== displayedMonth && 'outside-month',
-						!isWithinRange(date, startInput, endInput) && 'outside-range',
-						date === todayKey && 'is-today'
-					]}
-					aria-label={`${formatLongDate(date)}${eventsOnDate(date).length ? `, ${eventsOnDate(date).length} tasks` : ''}`}
-				>
-					<div class="day-heading">
-						<time datetime={date}>{Number(date.slice(8, 10))}</time>
-						{#if eventsOnDate(date).length}<span class="day-count">{eventsOnDate(date).length}</span>{/if}
-					</div>
-					<div class="day-events">
-						{#each eventsOnDate(date).slice(0, 3) as item (`${item.task.id}-${item.date}`)}
-							<button
-								class={[
-									'calendar-event',
-									item.starts && 'event-start',
-									(item.due || item.release) && 'event-end',
-									item.continues && 'event-continuation',
-									item.task.is_blocked && 'blocked-event'
-								]}
-								type="button"
-								title={eventDescription(item)}
-								aria-label={eventDescription(item)}
-								onclick={() => (selectedTaskId = item.task.id)}
-							>
-								<span class="priority-mark" aria-hidden="true">{item.task.priority.slice(0, 1)}</span>
-								<span class="event-content">
-									<span class="event-title">{item.task.title}</span>
-									<span class="event-meta">
-										{item.task.status.replaceAll('_', ' ')}
-										{#if projectFilter === 'all'} · {projectName(item.task)}{/if}
-										· {item.task.effort_points} pt{item.task.effort_points === 1 ? '' : 's'}
-									</span>
-									<span class="event-marker">{eventLabels(item) || 'Scheduled'}</span>
-								</span>
-								{#if item.task.is_blocked}<span class="blocked-mark" aria-label="Blocked">!</span>{/if}
-							</button>
-						{/each}
-						{#if eventsOnDate(date).length > 3}<span class="more-events">+{eventsOnDate(date).length - 3} more</span>{/if}
-					</div>
-				</section>
+	<section class="calendar-grid" aria-label={`${monthLabel(startInput)} calendar`}>
+		<div class="calendar-weekdays-row" aria-hidden="true">
+			{#each weekdays as weekday, index (weekday)}
+				<span class={index > 4 ? 'calendar-weekday is-weekend' : 'calendar-weekday'}>{weekday}</span>
 			{/each}
 		</div>
-		<p class="calendar-key"><span class="priority-mark">P</span> Priority · blocked tasks have a red marker · dates outside the selected range are dimmed</p>
+		{#each monthWeeks as week, weekIndex (weekIndex)}
+			<div class="calendar-week-row">
+				{#each week as date (date)}
+					<section
+						class={[
+							'calendar-day-cell',
+							date.slice(0, 7) !== displayedMonth && 'is-other-month',
+							!isWithinRange(date, startInput, endInput) && 'outside-range',
+							date === todayKey && 'is-today'
+						]}
+						aria-label={`${formatLongDate(date)}${eventsOnDate(date).length ? `, ${eventsOnDate(date).length} tasks` : ''}`}
+					>
+						<div class="calendar-day-head">
+							<time class="calendar-day-num" datetime={date}>{Number(date.slice(8, 10))}</time>
+							{#if date === todayKey}<span class="calendar-today-badge">Today</span>{/if}
+							{#if eventsOnDate(date).length}<span class="day-count">{eventsOnDate(date).length}</span>{/if}
+						</div>
+						<div class="calendar-day-tasks">
+							{#each eventsOnDate(date).slice(0, 3) as item (`${item.task.id}-${item.date}`)}
+								<button
+									class={`calendar-task-chip status-${item.task.status.toLowerCase()}${item.task.is_blocked ? ' blocked-event' : ''}`}
+									type="button"
+									title={eventDescription(item)}
+									aria-label={eventDescription(item)}
+									onclick={() => (selectedTaskId = item.task.id)}
+								>
+									<span class="chip-status-dot" aria-hidden="true"></span>
+									<span class="prio" data-p={item.task.priority} aria-label={`Priority ${item.task.priority}`}>
+										<i></i><i></i><i></i><i></i>
+									</span>
+									<span class="chip-title">{item.task.title} · {eventLabels(item) || 'Scheduled'}</span>
+									<span class="chip-pts">
+										{item.task.effort_points}pt{#if projectFilter === 'all'} · {projectName(item.task)}{/if}
+									</span>
+								</button>
+							{/each}
+							{#if eventsOnDate(date).length > 3}<span class="more-events">+{eventsOnDate(date).length - 3} more</span>{/if}
+						</div>
+					</section>
+				{/each}
+			</div>
+		{/each}
+		<p class="calendar-key">Priority bars · blocked tasks are marked · dates outside the selected range are dimmed</p>
 	</section>
 {:else}
 	<section class="agenda-list" aria-label="Schedule agenda">
 		{#each agendaDates as date (date)}
-			<section class="agenda-day">
-				<header class="agenda-date">
-					<time datetime={date}>{formatLongDate(date)}</time>
+			<section class="agenda-group">
+				<header class="group-head">
+					<time class="group-code" datetime={date}>{formatLongDate(date)}</time>
 					{#if date === todayKey}<span class="today-tag">Today</span>{/if}
-					<span class="day-count">{eventsOnDate(date).length}</span>
+					<span class="group-count">{eventsOnDate(date).length}</span>
 				</header>
-				<div class="agenda-items">
+				<div class="rows">
 					{#each eventsOnDate(date) as item (`${item.task.id}-${item.date}`)}
-						<article class="agenda-item panel">
-							<div class="agenda-date-kind">{eventLabels(item) || 'Scheduled'}</div>
-							<div class="agenda-task">
-								<div class="agenda-badges">
-									<StatusBadge label={item.task.status.replaceAll('_', ' ')} tone={item.task.status === 'COMPLETED' ? 'good' : 'neutral'} />
-									<StatusBadge label={item.task.priority} tone={item.task.priority === 'CRIT' || item.task.priority === 'HIGH' ? 'warn' : 'accent'} />
-									{#if item.task.is_blocked}<StatusBadge label="Blocked" tone="warn" />{/if}
-								</div>
-								<button class="agenda-title" type="button" onclick={() => (selectedTaskId = item.task.id)}>{item.task.title}</button>
-								<div class="agenda-meta">
+						<article class="row">
+							<div class="row-glyph">
+								<span class="prio" data-p={item.task.priority} aria-label={`Priority ${item.task.priority}`}>
+									<i></i><i></i><i></i><i></i>
+								</span>
+							</div>
+							<div class="row-main">
+								<button class="row-title" type="button" onclick={() => (selectedTaskId = item.task.id)}>{item.task.title}</button>
+								<div class="row-meta">
+									<span>{eventLabels(item) || 'Scheduled'}</span>
 									{#if projectFilter === 'all'}<span>{projectName(item.task)}</span>{/if}
-									<span>{item.task.effort_points} effort points</span>
 									<span>Start {formatDate(item.task.start_date)}</span>
 									<span>Due {formatDate(item.task.due_date)}</span>
-									{#if item.task.target_release_date}<span>Target release {formatDate(item.task.target_release_date)}</span>{/if}
+									{#if item.task.target_release_date}<span>Release {formatDate(item.task.target_release_date)}</span>{/if}
 								</div>
+							</div>
+							<div class="row-figs">
+								<StatusBadge label={item.task.status.replaceAll('_', ' ')} tone={item.task.status === 'COMPLETED' ? 'good' : 'neutral'} />
+							</div>
+							<div class="row-action">
+								{#if item.task.is_blocked}<StatusBadge label="Blocked" tone="danger" />{/if}
+								<span class="mono">{item.task.effort_points} pts</span>
 							</div>
 						</article>
 					{/each}
@@ -443,6 +451,7 @@
 		{/each}
 	</section>
 {/if}
+</div>
 
 {#if selectedTaskId !== null}
 	{#key selectedTaskId}
@@ -671,11 +680,6 @@
 		font: 600 var(--fs-xs) / 1 var(--font-mono);
 	}
 
-	.is-today .day-heading time {
-		color: var(--accent);
-		font-weight: 700;
-	}
-
 	.day-count {
 		display: inline-grid;
 		min-width: 19px;
@@ -800,11 +804,6 @@
 		font-size: 0.66rem;
 	}
 
-	.calendar-key .priority-mark {
-		display: inline-grid;
-		vertical-align: middle;
-	}
-
 	.agenda-list {
 		display: grid;
 		gap: 20px;
@@ -834,10 +833,6 @@
 		background: var(--accent-soft);
 		color: var(--accent);
 		font: 600 0.62rem / 1 var(--font-mono);
-	}
-
-	.agenda-date .day-count {
-		margin-left: auto;
 	}
 
 	.agenda-items {

@@ -19,6 +19,11 @@ const themes: Theme[] = ['aether', 'terrace', 'mist'];
 const sunModes: SunMode[] = ['auto', 'dawn', 'day', 'golden', 'night'];
 let clock: ReturnType<typeof setInterval> | undefined;
 
+interface CircadianEngine {
+	setTheme(theme: Theme): void;
+	setMode(mode: SunMode): void;
+}
+
 function storedValue(key: string): string | null {
 	try {
 		return localStorage.getItem(key);
@@ -42,7 +47,13 @@ function apply(): void {
 	} else {
 		document.documentElement.removeAttribute('data-density');
 	}
-	applyCircadian(prefsState.theme, prefsState.sunMode);
+	const engine = (window as Window & { Circadian?: CircadianEngine }).Circadian;
+	if (engine) {
+		engine.setTheme(prefsState.theme);
+		engine.setMode(prefsState.sunMode);
+	} else {
+		applyCircadian(prefsState.theme, prefsState.sunMode);
+	}
 }
 
 function startClock(): void {

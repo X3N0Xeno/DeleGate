@@ -1,0 +1,58 @@
+/* ==========================================================================
+   DeleGate design tokens
+   Non-colour tokens live here. Colour lives in solarpunk.css, driven by
+   circadian.js. Components only read semantic names (--bg, --surface, --ink,
+   --accent ...), never a raw hex.
+   ========================================================================== */
+
+:root {
+  --font-display: "Syne", "Fraunces", var(--font-sans);
+  --font-serif: "Fraunces", Georgia, serif;
+  --font-sans: "Instrument Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* Type scale */
+  --fs-xs: 0.75rem;
+  --fs-sm: 0.8125rem;
+  --fs-base: 0.9375rem;
+  --fs-md: 1.0625rem;
+  --fs-lg: 1.3125rem;
+  --fs-xl: 1.75rem;
+  --fs-2xl: 2.5rem;
+
+  /* Shape: small radii, no shadows except on overlays */
+  --r-sm: 4px;
+  --r: 6px;
+  --r-lg: 10px;
+
+  /* Layout */
+  --header-h: 56px;
+  --sidebar-w: 0px;
+  --gutter: 32px;
+
+  /* Motion */
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --dur-fast: 120ms;
+  --dur: 200ms;
+  --dur-slow: 320ms;
+
+  /* Density (Settings > Compact rows) */
+  --row-pad: 14px;
+
+}
+
+[data-density="compact"] {
+  --row-pad: 8px;
+}
+
+/* Derived tokens, theme-independent */
+:root {
+  --field-line: color-mix(in srgb, var(--ink-3) 80%, var(--surface));
+}
+
+/* Theme previews: fixed colours so each swatch always shows its own daylight
+   palette, whatever theme and hour are active. Keep in sync with circadian.js. */
+[data-swatch="aether"]  { --sw-bg: #F8FAF8; --sw-soft: #D1FAE5; --sw-accent: #047857; --sw-ink: #0D261C; }
+[data-swatch="terrace"] { --sw-bg: #FAF4ED; --sw-soft: #FFEDD5; --sw-accent: #C2410C; --sw-ink: #26140B; }
+[data-swatch="mist"]    { --sw-bg: #F0F6FA; --sw-soft: #E0F2FE; --sw-accent: #0284C7; --sw-ink: #081E2B; }

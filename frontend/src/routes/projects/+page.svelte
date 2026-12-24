@@ -186,6 +186,7 @@
 	<title>Projects & Groves · DeleGate</title>
 </svelte:head>
 
+<div class="page">
 <header class="page-head">
 	<div>
 		<p class="eyebrow">Shared workspaces</p>
@@ -193,11 +194,11 @@
 		<p class="page-sub">Browse the work you can access, organize projects, and manage the people in your Groves.</p>
 	</div>
 	<div class="head-actions">
-		<button class="button button-quiet" type="button" onclick={() => (createGroveOpen = true)}>
+		<button class="btn btn-quiet" type="button" onclick={() => (createGroveOpen = true)}>
 			New Grove
 		</button>
 		<button
-			class="button"
+			class="btn"
 			type="button"
 			disabled={!canCreateProject}
 			title={canCreateProject ? undefined : 'You need Grove Admin access to create a project.'}
@@ -213,7 +214,7 @@
 {:else if pageError}
 	<ErrorBanner message={pageError} retry={() => void refreshWorkspace().catch((error) => (pageError = messageFromError(error, 'The workspace could not be loaded.')))} />
 {:else}
-	<section class="directory-controls panel">
+	<section class="directory-controls sheet-section">
 		<div>
 			<p class="eyebrow">Your directory</p>
 			<p class="directory-count">
@@ -238,13 +239,13 @@
 			title="A workspace starts with a Grove"
 			description="Create a Grove to gather people and projects around shared work."
 		>
-			<button class="button" type="button" onclick={() => (createGroveOpen = true)}>Create a Grove</button>
+			<button class="btn" type="button" onclick={() => (createGroveOpen = true)}>Create a Grove</button>
 		</EmptyState>
 	{/if}
 
 	<div class="grove-list">
 		{#each visibleGroves as grove (grove.id)}
-			<section class="grove-section panel">
+			<section class="grove-section sheet-section">
 				<header class="grove-head">
 					<div>
 						<p class="eyebrow">{grove.role === 'ADMIN' ? 'Grove Admin' : 'Grove Member'}</p>
@@ -254,7 +255,7 @@
 					<div class="grove-actions">
 						<StatusBadge label={grove.role} tone={grove.role === 'ADMIN' ? 'accent' : 'neutral'} />
 						{#if grove.role === 'ADMIN'}
-							<button class="button button-quiet" type="button" onclick={() => void openGroveMembers(grove)}>
+							<button class="btn btn-quiet" type="button" onclick={() => void openGroveMembers(grove)}>
 								Members
 							</button>
 						{/if}
@@ -262,7 +263,7 @@
 				</header>
 				<div class="project-grid">
 					{#each projectsForGrove(grove.id) as project (project.id)}
-						<a class="project-card panel" href={`/projects/${project.id}`}>
+						<a class="project-card sheet-section" href={`/projects/${project.id}`}>
 							<div class="card-top">
 								<p class="eyebrow">Project</p>
 								<StatusBadge label={project.role.replace('_', ' ')} tone={project.role === 'GROVE_ADMIN' || project.role === 'MANAGER' || project.role === 'OWNER' ? 'accent' : 'neutral'} />
@@ -280,7 +281,7 @@
 		{/each}
 
 		{#if ungroupedProjects.length}
-			<section class="grove-section panel">
+			<section class="grove-section sheet-section">
 				<header class="grove-head">
 					<div>
 						<p class="eyebrow">Direct access</p>
@@ -290,7 +291,7 @@
 				</header>
 				<div class="project-grid">
 					{#each ungroupedProjects as project (project.id)}
-						<a class="project-card panel" href={`/projects/${project.id}`}>
+						<a class="project-card sheet-section" href={`/projects/${project.id}`}>
 							<div class="card-top">
 								<p class="eyebrow">Project</p>
 								<StatusBadge label={project.role.replace('_', ' ')} tone={project.role === 'GROVE_ADMIN' || project.role === 'MANAGER' || project.role === 'OWNER' ? 'accent' : 'neutral'} />
@@ -306,6 +307,7 @@
 		{/if}
 	</div>
 {/if}
+</div>
 
 {#if createGroveOpen}
 	<Modal
@@ -328,8 +330,8 @@
 				<FieldErrors error={createGroveError} field="description" />
 			</div>
 			<div class="form-actions">
-				<button class="button button-quiet" type="button" onclick={() => (createGroveOpen = false)}>Cancel</button>
-				<button class="button" type="submit" disabled={createGroveBusy}>{createGroveBusy ? 'Creating…' : 'Create Grove'}</button>
+				<button class="btn btn-quiet" type="button" onclick={() => (createGroveOpen = false)}>Cancel</button>
+				<button class="btn" type="submit" disabled={createGroveBusy}>{createGroveBusy ? 'Creating…' : 'Create Grove'}</button>
 			</div>
 		</form>
 	</Modal>
@@ -369,8 +371,8 @@
 				<p class="hint">No Grove exists yet, so the API will create your default workspace Grove.</p>
 			{/if}
 			<div class="form-actions">
-				<button class="button button-quiet" type="button" onclick={() => (createProjectOpen = false)}>Cancel</button>
-				<button class="button" type="submit" disabled={createProjectBusy}>{createProjectBusy ? 'Creating…' : 'Create Project'}</button>
+				<button class="btn btn-quiet" type="button" onclick={() => (createProjectOpen = false)}>Cancel</button>
+				<button class="btn" type="submit" disabled={createProjectBusy}>{createProjectBusy ? 'Creating…' : 'Create Project'}</button>
 			</div>
 		</form>
 	</Modal>
@@ -403,7 +405,7 @@
 							<div class="member-actions">
 								<StatusBadge label={member.role} tone={member.role === 'ADMIN' ? 'accent' : 'neutral'} />
 								<button
-									class="button button-quiet"
+									class="btn btn-quiet"
 									type="button"
 									aria-label={`Change ${member.user.username} role`}
 									onclick={() => {
@@ -437,7 +439,7 @@
 					</select>
 					<FieldErrors error={groveMemberError} field="role" />
 				</div>
-				<button class="button" type="submit" disabled={addGroveMemberBusy}>
+				<button class="btn" type="submit" disabled={addGroveMemberBusy}>
 					{addGroveMemberBusy ? 'Saving…' : 'Save membership'}
 				</button>
 			</form>
