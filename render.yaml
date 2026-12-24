@@ -1,0 +1,36 @@
+services:
+  - type: web
+    name: delegate-api
+    runtime: python
+    region: singapore
+    plan: free # Use Starter/paid to prevent sleep and enable preDeployCommand.
+    buildCommand: bash build.sh
+    startCommand: python -m gunicorn DeleGate.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --threads 4 --timeout 60
+    healthCheckPath: /api/v1/auth/me/
+    envVars:
+      - key: DEBUG
+        value: "False"
+      - key: SECRET_KEY
+        generateValue: true
+      - key: WEB_CONCURRENCY
+        value: "2"
+      - key: PYTHON_VERSION
+        value: "3.14.7"
+      - key: DB_CONN_MAX_AGE
+        value: "600" # Set to "0" when DB_PORT is 6543 (Supabase transaction pooling).
+      - key: SECURE_SSL_REDIRECT
+        value: "False"
+      - key: ALLOWED_HOSTS
+        sync: false
+      - key: CSRF_TRUSTED_ORIGINS
+        sync: false
+      - key: DB_HOST
+        sync: false
+      - key: DB_PORT
+        sync: false
+      - key: DB_NAME
+        sync: false
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
