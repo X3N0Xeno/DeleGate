@@ -3,11 +3,11 @@
   "rewrites": [
     {
       "source": "/api/:path*/",
-      "destination": "https://REPLACE_WITH_RENDER_SERVICE.onrender.com/api/:path*/"
+      "destination": "https://delegate-api.onrender.com/api/:path*/"
     },
     {
       "source": "/api/:path*",
-      "destination": "https://REPLACE_WITH_RENDER_SERVICE.onrender.com/api/:path*"
+      "destination": "https://delegate-api.onrender.com/api/:path*"
     }
   ]
 }
