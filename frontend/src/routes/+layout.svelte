@@ -8,7 +8,7 @@
 	import SunModePicker from '#lib/components/SunModePicker.svelte';
 	import { authState, bootstrapAuth, clearAuth } from '#lib/stores/auth.svelte';
 	import { prefsState, initializePreferences, setThemeLocal } from '#lib/stores/preferences.svelte';
-	import { projectsState, refreshProjects } from '#lib/stores/projects.svelte';
+	import { clearWorkspace, projectsState, refreshWorkspace } from '#lib/stores/projects.svelte';
 	import { notify } from '#lib/stores/toasts.svelte';
 	import { priorities } from '#lib/api/settings';
 	import type { Theme } from '#lib/api/types';
@@ -35,8 +35,8 @@
 			const me = await bootstrapAuth();
 			if (me.authenticated) {
 				initializePreferences(me.settings);
-				await refreshProjects().catch((error: unknown) => {
-					notify(error instanceof Error ? error.message : 'Projects could not be loaded.', 'warning');
+				await refreshWorkspace().catch((error: unknown) => {
+					notify(error instanceof Error ? error.message : 'Workspace could not be loaded.', 'warning');
 				});
 			}
 		} catch {
@@ -69,7 +69,7 @@
 		try {
 			await logout();
 			clearAuth();
-			projectsState.items = [];
+			clearWorkspace();
 			await goto('/login');
 		} catch (error) {
 			notify(error instanceof Error ? error.message : 'Could not sign out.', 'error');
@@ -82,7 +82,7 @@
 			const me = await bootstrapAuth();
 			if (me.authenticated) {
 				initializePreferences(me.settings);
-				await refreshProjects();
+				await refreshWorkspace();
 			}
 		} catch (error) {
 			notify(error instanceof Error ? error.message : 'Could not reach DeleGate.', 'error');
@@ -135,7 +135,12 @@
 				<span class="nav-label">Projects · {projectsState.items.length}</span>
 				<div class="sidebar-projects">
 					{#each projectsState.items as project (project.id)}
-						<a class="sidebar-project-link" href={`/projects/${project.id}`} title={project.name}>
+						<a
+							class={projectsState.activeProjectId === project.id ? 'sidebar-project-link active-project' : 'sidebar-project-link'}
+							aria-current={projectsState.activeProjectId === project.id ? 'page' : undefined}
+							href={`/projects/${project.id}`}
+							title={project.name}
+						>
 							{project.name}
 						</a>
 					{:else}
@@ -213,6 +218,11 @@
 		min-height: 34px;
 		padding-top: 5px;
 		padding-bottom: 5px;
+	}
+
+	.sidebar-project-link.active-project {
+		background: var(--accent-soft);
+		color: var(--accent);
 	}
 
 	.sun-menu {

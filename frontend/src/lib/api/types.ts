@@ -40,6 +40,9 @@ export interface SettingsData {
 	weekly_digest: boolean;
 }
 
+export type GroveRole = 'ADMIN' | 'MEMBER';
+export type ProjectRole = 'GROVE_ADMIN' | 'OWNER' | 'MANAGER' | 'MEMBER';
+
 export interface AuthMeAnonymous {
 	authenticated: false;
 }
@@ -65,7 +68,7 @@ export interface GroveSummary {
 	id: number;
 	name: string;
 	description: string;
-	role: string;
+	role: GroveRole;
 	created_at: string;
 }
 
@@ -73,7 +76,7 @@ export interface CreatedGrove {
 	id: number;
 	name: string;
 	description: string;
-	role: string;
+	role: GroveRole;
 }
 
 export interface AddedGroveMember {
@@ -84,7 +87,7 @@ export interface AddedGroveMember {
 
 export interface GroveMember {
 	user: UserSummary;
-	role: string;
+	role: GroveRole;
 	joined_at: string;
 }
 
@@ -99,7 +102,7 @@ export interface ProjectSummary {
 	description: string;
 	owner_id: number;
 	grove: { id: number; name: string } | null;
-	role: string;
+	role: ProjectRole;
 	task_count: number;
 	completed_count: number;
 	progress_percent: number;
@@ -108,7 +111,7 @@ export interface ProjectSummary {
 
 export interface ProjectMember {
 	user: UserSummary;
-	role: string;
+	role: 'MANAGER' | 'MEMBER';
 	assigned_by: UserSummary | null;
 	joined_at: string;
 }
