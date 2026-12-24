@@ -45,6 +45,16 @@ function apply(): void {
 	applyCircadian(prefsState.theme, prefsState.sunMode);
 }
 
+function startClock(): void {
+	if (clock || typeof window === 'undefined') return;
+	clock = setInterval(() => {
+		if (prefsState.sunMode === 'auto') apply();
+	}, 60_000);
+	document.addEventListener('visibilitychange', () => {
+		if (!document.hidden && prefsState.sunMode === 'auto') apply();
+	});
+}
+
 export function initializePreferences(settings: Pick<SettingsData, 'theme' | 'compact_view'>): void {
 	prefsState.theme = themes.includes(settings.theme) ? settings.theme : 'aether';
 	prefsState.compactView = settings.compact_view;
@@ -53,15 +63,18 @@ export function initializePreferences(settings: Pick<SettingsData, 'theme' | 'co
 	prefsState.initialized = true;
 	storeValue('dg-solarpunk-theme', prefsState.theme);
 	apply();
+	startClock();
+}
 
-	if (!clock && typeof window !== 'undefined') {
-		clock = setInterval(() => {
-			if (prefsState.sunMode === 'auto') apply();
-		}, 60_000);
-		document.addEventListener('visibilitychange', () => {
-			if (!document.hidden && prefsState.sunMode === 'auto') apply();
-		});
-	}
+export function initializePublicPreferences(): void {
+	const savedTheme = storedValue('dg-solarpunk-theme');
+	const savedMode = storedValue('dg-sun-mode');
+	prefsState.theme = themes.includes(savedTheme as Theme) ? (savedTheme as Theme) : 'aether';
+	prefsState.compactView = false;
+	prefsState.sunMode = sunModes.includes(savedMode as SunMode) ? (savedMode as SunMode) : 'auto';
+	prefsState.initialized = true;
+	apply();
+	startClock();
 }
 
 export function setThemeLocal(theme: Theme): void {

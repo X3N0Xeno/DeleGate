@@ -7,7 +7,12 @@
 	import ToastHost from '#lib/components/ToastHost.svelte';
 	import SunModePicker from '#lib/components/SunModePicker.svelte';
 	import { authState, bootstrapAuth, clearAuth } from '#lib/stores/auth.svelte';
-	import { prefsState, initializePreferences, setThemeLocal } from '#lib/stores/preferences.svelte';
+	import {
+		prefsState,
+		initializePreferences,
+		initializePublicPreferences,
+		setThemeLocal
+	} from '#lib/stores/preferences.svelte';
 	import { clearWorkspace, projectsState, refreshWorkspace } from '#lib/stores/projects.svelte';
 	import { notify } from '#lib/stores/toasts.svelte';
 	import { priorities } from '#lib/api/settings';
@@ -38,9 +43,11 @@
 				await refreshWorkspace().catch((error: unknown) => {
 					notify(error instanceof Error ? error.message : 'Workspace could not be loaded.', 'warning');
 				});
+			} else {
+				initializePublicPreferences();
 			}
 		} catch {
-			// The loading screen exposes the connection error and a retry action.
+			initializePublicPreferences();
 		} finally {
 			bootComplete = true;
 		}
@@ -101,6 +108,7 @@
 </svelte:head>
 
 {#if isPublicPath}
+	<div class="ambient-sky" aria-hidden="true"></div>
 	{@render children()}
 {:else if !bootComplete || authState.status === 'loading'}
 	<main class="loading-state" aria-live="polite">
