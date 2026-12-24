@@ -7,6 +7,7 @@ import type {
 	Task,
 	TaskComment,
 	TaskDetail,
+	TaskDeleteResponse,
 	TaskLink,
 	TaskStatus
 } from './types';
@@ -55,7 +56,7 @@ export function updateTask(taskId: number, changes: TaskUpdate): Promise<Task> {
 	return apiPatch(`/api/v1/tasks/${taskId}/edit/`, changes);
 }
 
-export function deleteTask(taskId: number): Promise<{ deleted: true; task_id: number }> {
+export function deleteTask(taskId: number): Promise<TaskDeleteResponse> {
 	return apiDelete(`/api/v1/tasks/${taskId}/edit/`);
 }
 

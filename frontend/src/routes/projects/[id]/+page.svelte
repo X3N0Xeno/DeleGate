@@ -8,9 +8,11 @@
 		getProject,
 		getProjectBoard,
 		getProjectMembers,
+		getProjectSprints,
 		removeProjectMember
 	} from '#lib/api/projects';
-	import { passGate } from '#lib/api/tasks';
+	import { createTask, passGate, updateTask, updateTaskStatus } from '#lib/api/tasks';
+	import { getSettings } from '#lib/api/settings';
 	import { messageFromError } from '#lib/api/form-errors';
 	import type {
 		Gate,
@@ -20,7 +22,11 @@
 		ProjectMembersResponse,
 		ProjectRole,
 		ProjectSummary,
-		Sprint
+		Priority,
+		Sprint,
+		Task,
+		TaskDetail,
+		TaskStatus
 	} from '#lib/api/types';
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
@@ -30,8 +36,10 @@
 	import Modal from '#lib/components/Modal.svelte';
 	import ProgressBar from '#lib/components/ProgressBar.svelte';
 	import StatusBadge from '#lib/components/StatusBadge.svelte';
+	import TaskDrawer from '#lib/components/TaskDrawer.svelte';
 	import { refreshProjects, setActiveProject } from '#lib/stores/projects.svelte';
 	import { notify } from '#lib/stores/toasts.svelte';
+	import { authState } from '#lib/stores/auth.svelte';
 
 	type ProjectTab = 'overview' | 'board' | 'members' | 'gates';
 	const projectTabs: { id: ProjectTab; label: string }[] = [
@@ -53,7 +61,36 @@
 	let gatesLoading = $state(false);
 	let gatesError = $state('');
 	let gatesLoaded = $state(false);
-	let createdSprints = $state<Sprint[]>([]);
+	let sprints = $state<Sprint[]>([]);
+	let sprintsLoaded = $state(false);
+	let board = $state<ProjectBoard | null>(null);
+	let boardLoading = $state(false);
+	let boardError = $state('');
+	let boardLoaded = $state(false);
+	let boardActionError = $state('');
+	let boardSearch = $state('');
+	let boardGateFilter = $state('all');
+	let boardBlockedFilter = $state<'all' | 'blocked' | 'clear'>('all');
+	let boardMineOnly = $state(false);
+	let busyActionForTask = $state<number | null>(null);
+	let selectedTaskId = $state<number | null>(null);
+	let taskModalOpen = $state(false);
+	let taskCreateError = $state<unknown>(null);
+	let taskCreateBusy = $state(false);
+	let taskSettingsError = $state('');
+	let defaultPriority = $state<Priority>('MED');
+	let newTask = $state({
+		title: '',
+		description: '',
+		priority: 'MED' as Priority,
+		effort_points: 3,
+		gate_id: 0,
+		sprint_id: null as number | null,
+		start_date: '',
+		due_date: '',
+		target_release_date: '',
+		is_multiclaimable: false
+	});
 	let addMemberError = $state<unknown>(null);
 	let gateFormError = $state<unknown>(null);
 	let sprintFormError = $state<unknown>(null);
@@ -78,6 +115,30 @@
 		project !== null && ['GROVE_ADMIN', 'OWNER', 'MANAGER'].includes(project.role)
 	);
 	let canAppointManager = $derived(project?.role === 'GROVE_ADMIN');
+	let filteredColumns = $derived(
+		(board?.columns ?? []).map((column) => {
+			const tasks = column.tasks.filter((task) => {
+				if (boardGateFilter !== 'all' && String(task.gate?.id) !== boardGateFilter) return false;
+				if (boardBlockedFilter === 'blocked' && !task.is_blocked) return false;
+				if (boardBlockedFilter === 'clear' && task.is_blocked) return false;
+				if (boardMineOnly && task.claimed_by?.id !== authState.me?.user.id) return false;
+				const search = boardSearch.trim().toLocaleLowerCase();
+				if (
+					search &&
+					!`${task.title} ${task.description} ${task.claimed_by?.full_name ?? ''} ${task.gate?.name ?? ''}`
+						.toLocaleLowerCase()
+						.includes(search)
+				) return false;
+				return true;
+			});
+			return {
+				...column,
+				tasks,
+				count: tasks.length,
+				effort_points: tasks.reduce((sum, task) => sum + task.effort_points, 0)
+			};
+		})
+	);
 
 	onMount(async () => {
 		const id = Number(page.params.id);
@@ -90,6 +151,12 @@
 		try {
 			project = await getProject(id);
 			setActiveProject(id);
+			void getSettings().then((settings) => {
+				defaultPriority = settings.default_priority;
+				newTask.priority = settings.default_priority;
+			}).catch((reason: unknown) => {
+				taskSettingsError = messageFromError(reason, 'Default priority could not be loaded.');
+			});
 		} catch (reason) {
 			error = messageFromError(reason, 'This project could not be loaded.');
 		} finally {
@@ -99,8 +166,9 @@
 
 	async function selectTab(tab: ProjectTab): Promise<void> {
 		activeTab = tab;
+		if (tab === 'board' && !boardLoaded && !boardLoading) await loadBoard();
 		if (tab === 'members' && !members && !membersLoading) await loadMembers();
-		if (tab === 'gates' && !gatesLoaded && !gatesLoading) await loadGates();
+		if (tab === 'gates' && (!gatesLoaded || !sprintsLoaded) && !gatesLoading) await loadGates();
 	}
 
 	function navigateTabs(event: KeyboardEvent, current: ProjectTab): void {
@@ -135,14 +203,190 @@
 		gatesLoading = true;
 		gatesError = '';
 		try {
-			const board: ProjectBoard = await getProjectBoard(projectId);
-			gates = board.gates;
+			const [projectBoard, projectSprints] = await Promise.all([
+				getProjectBoard(projectId),
+				getProjectSprints(projectId)
+			]);
+			board = projectBoard;
+			boardLoaded = true;
+			gates = projectBoard.gates;
+			sprints = projectSprints;
 			gatesLoaded = true;
+			sprintsLoaded = true;
 		} catch (reason) {
 			gatesError = messageFromError(reason, 'Project gates could not be loaded.');
 		} finally {
 			gatesLoading = false;
 		}
+	}
+
+	async function loadBoard(): Promise<void> {
+		if (projectId === null) return;
+		boardLoading = true;
+		boardError = '';
+		try {
+			board = await getProjectBoard(projectId);
+			gates = board.gates;
+			gatesLoaded = true;
+			boardLoaded = true;
+		} catch (reason) {
+			boardError = messageFromError(reason, 'The project board could not be loaded.');
+		} finally {
+			boardLoading = false;
+		}
+	}
+
+	function openTaskForm(): void {
+		taskCreateError = null;
+		newTask = {
+			title: '',
+			description: '',
+			priority: defaultPriority,
+			effort_points: 3,
+			gate_id: gates[0]?.id ?? 0,
+			sprint_id: null,
+			start_date: '',
+			due_date: '',
+			target_release_date: '',
+			is_multiclaimable: false
+		};
+		taskModalOpen = true;
+		if (!sprintsLoaded && projectId !== null) {
+			void getProjectSprints(projectId).then((values) => {
+				sprints = values;
+				sprintsLoaded = true;
+			}).catch((reason: unknown) => {
+				taskCreateError = reason;
+			});
+		}
+	}
+
+	async function submitTask(event: SubmitEvent): Promise<void> {
+		event.preventDefault();
+		if (projectId === null) return;
+		taskCreateBusy = true;
+		taskCreateError = null;
+		let created: Task;
+		try {
+			created = await createTask(projectId, {
+				title: newTask.title,
+				description: newTask.description,
+				priority: newTask.priority,
+				effort_points: Number(newTask.effort_points),
+				gate_id: Number(newTask.gate_id),
+				start_date: newTask.start_date || null,
+				due_date: newTask.due_date || null,
+				target_release_date: newTask.target_release_date || null,
+				is_multiclaimable: newTask.is_multiclaimable
+			});
+		} catch (reason) {
+			taskCreateError = reason;
+			return;
+		} finally {
+			taskCreateBusy = false;
+		}
+
+		taskModalOpen = false;
+		let sprintAssignmentFailed = false;
+		if (newTask.sprint_id !== null) {
+			try {
+				await updateTask(created.id, { sprint_id: newTask.sprint_id });
+			} catch (reason) {
+				sprintAssignmentFailed = true;
+				notify(
+					`Task created, but its sprint could not be assigned: ${messageFromError(reason, 'Sprint assignment failed.')}`,
+					'error'
+				);
+			}
+		}
+		try {
+			await Promise.all([loadBoard(), loadGates(), refreshProjects()]);
+		} catch (reason) {
+			notify(
+				`Task created, but workspace data could not be refreshed: ${messageFromError(reason, 'refresh failed.')}`,
+				'warning'
+			);
+		}
+		if (!sprintAssignmentFailed) notify('Task created.', 'success');
+	}
+
+	function replaceTask(updated: Task | TaskDetail): void {
+		if (!board) return;
+		const columns = board.columns.map((column) => ({
+			...column,
+			tasks: column.tasks.filter((task) => task.id !== updated.id)
+		}));
+		const target = columns.find((column) => column.status === updated.status);
+		if (target) target.tasks = [...target.tasks, updated];
+		for (const column of columns) {
+			column.count = column.tasks.length;
+			column.effort_points = column.tasks.reduce((sum, task) => sum + task.effort_points, 0);
+		}
+		board = { ...board, columns };
+	}
+
+	async function quickStatus(task: Task, status: TaskStatus): Promise<void> {
+		if (!board) return;
+		const previous = board;
+		boardActionError = '';
+		busyActionForTask = task.id;
+		replaceTask({ ...task, status });
+		try {
+			await updateTaskStatus(task.id, status);
+		} catch (reason) {
+			board = previous;
+			boardActionError = messageFromError(reason, 'Status transition was rejected.');
+			notify(boardActionError, 'error');
+			await loadBoard();
+			busyActionForTask = null;
+			return;
+		}
+		try {
+			await Promise.all([loadBoard(), refreshProjects()]);
+		} catch (reason) {
+			notify(
+				`Status saved, but project totals could not be refreshed: ${messageFromError(reason, 'refresh failed.')}`,
+				'warning'
+			);
+		} finally {
+			busyActionForTask = null;
+		}
+	}
+
+	async function handleDrawerUpdate(updated: TaskDetail): Promise<void> {
+		replaceTask(updated);
+		try {
+			await Promise.all([loadBoard(), refreshProjects()]);
+		} catch (reason) {
+			notify(
+				`Task change saved, but project totals could not be refreshed: ${messageFromError(reason, 'refresh failed.')}`,
+				'warning'
+			);
+		}
+	}
+
+	async function handleDrawerDelete(_taskId: number): Promise<void> {
+		selectedTaskId = null;
+		try {
+			await Promise.all([loadBoard(), refreshProjects()]);
+		} catch (reason) {
+			notify(
+				`Task deleted, but project totals could not be refreshed: ${messageFromError(reason, 'refresh failed.')}`,
+				'warning'
+			);
+		}
+	}
+
+	function canChangeTaskStatus(task: Task): boolean {
+		return canManage || task.claimed_by?.id === authState.me?.user.id;
+	}
+
+	function boardStatusOptions(task: Task): TaskStatus[] {
+		const options: TaskStatus[] = ['OPEN', 'CLAIMED', 'IN_PROGRESS', 'IN_REVIEW'];
+		if (task.status === 'COMPLETED' || (canManage && task.status === 'IN_REVIEW')) {
+			options.push('COMPLETED');
+		}
+		return options;
 	}
 
 	async function submitMember(event: SubmitEvent): Promise<void> {
@@ -208,13 +452,13 @@
 		sprintFormBusy = true;
 		sprintFormError = null;
 		try {
-			const sprint = await addProjectSprint(projectId, {
+			await addProjectSprint(projectId, {
 				name: sprintName,
 				goal: sprintGoal,
 				start_date: sprintStart || null,
 				end_date: sprintEnd || null
 			});
-			createdSprints = [sprint, ...createdSprints];
+			await loadGates();
 			sprintName = '';
 			sprintGoal = '';
 			sprintStart = '';
@@ -340,12 +584,107 @@
 				</section>
 			</div>
 		{:else if activeTab === 'board'}
-			<EmptyState
-				title="The board arrives in Phase 4"
-				description="The project is connected to the live API. Kanban columns and task interactions are not part of this phase."
-			>
-				<a class="button button-quiet" href="/pool">Open Task Pool</a>
-			</EmptyState>
+			<div class="board-shell">
+				<header class="board-toolbar panel">
+					<div class="board-filters">
+						<label class="field board-filter">
+							<span>Gate</span>
+							<select class="select" bind:value={boardGateFilter}>
+								<option value="all">All gates</option>
+								{#each board?.gates ?? [] as gate (gate.id)}
+									<option value={String(gate.id)}>{gate.order}. {gate.name}</option>
+								{/each}
+							</select>
+						</label>
+						<label class="field board-filter">
+							<span>Blocked</span>
+							<select class="select" bind:value={boardBlockedFilter}>
+								<option value="all">All tasks</option>
+								<option value="blocked">Blocked only</option>
+								<option value="clear">Not blocked</option>
+							</select>
+						</label>
+						<label class="field board-search">
+							<span>Search</span>
+							<input class="input" type="search" bind:value={boardSearch} placeholder="Title, assignee, gate" />
+						</label>
+						<label class="mine-filter">
+							<input type="checkbox" bind:checked={boardMineOnly} />
+							<span>Mine</span>
+						</label>
+					</div>
+					{#if canManage}
+						<button class="button" type="button" onclick={openTaskForm}>New Task</button>
+					{/if}
+				</header>
+				{#if boardActionError}<ErrorBanner message={boardActionError} />{/if}
+				{#if boardError}
+					<ErrorBanner message={boardError} retry={() => void loadBoard()} />
+				{:else if boardLoading}
+					<LoadingSkeleton rows={5} />
+				{:else if board}
+					<div class="board-columns" aria-label="Project Kanban board">
+						{#each filteredColumns as column (column.status)}
+							<section class="board-column" aria-labelledby={`board-heading-${column.status}`}>
+								<header class="column-heading">
+									<div>
+										<h2 id={`board-heading-${column.status}`}>{column.label}</h2>
+										<p class="hint mono">{column.status}</p>
+									</div>
+									<div class="column-totals">
+										<StatusBadge label={String(column.count)} tone="accent" />
+										<span class="hint">{column.effort_points} pts</span>
+									</div>
+								</header>
+								<div class="column-tasks">
+									{#each column.tasks as task (task.id)}
+										<article class={task.is_blocked ? 'task-card panel blocked-card' : 'task-card panel'}>
+											<div class="task-card-top">
+												<StatusBadge label={task.priority} tone={task.priority === 'CRIT' || task.priority === 'HIGH' ? 'warn' : 'neutral'} />
+												{#if task.is_blocked}<StatusBadge label="Blocked" tone="danger" />{/if}
+											</div>
+											<button class="task-title" type="button" onclick={() => (selectedTaskId = task.id)}>
+												{task.title}
+											</button>
+											{#if task.description}<p class="task-excerpt">{task.description}</p>{/if}
+											<div class="task-context">
+												<StatusBadge label={task.gate?.name ?? 'No gate'} tone={task.gate?.is_unlocked ? 'accent' : 'neutral'} />
+												<span class="hint">{task.effort_points} pts</span>
+											</div>
+											<div class="task-card-footer">
+												<span class="assignee" title={task.claimed_by?.full_name ?? 'Unclaimed'}>
+													{task.claimed_by?.full_name ?? 'Unclaimed'}
+												</span>
+												<span class="task-counts" aria-label={`${task.link_count ?? 0} links, ${task.comment_count ?? 0} comments`}>
+													<span title="Links">↗ {task.link_count ?? 0}</span>
+													<span title="Comments">◌ {task.comment_count ?? 0}</span>
+												</span>
+											</div>
+											{#if canChangeTaskStatus(task)}
+												<label class="field quick-status">
+													<span class="sr-only">Change status for {task.title}</span>
+													<select
+														class="select"
+														value={task.status}
+														disabled={busyActionForTask === task.id}
+														onchange={(event) => void quickStatus(task, (event.currentTarget as HTMLSelectElement).value as TaskStatus)}
+													>
+														{#each boardStatusOptions(task) as status (status)}
+															<option value={status}>{status.replace('_', ' ')}</option>
+														{/each}
+													</select>
+												</label>
+											{/if}
+										</article>
+									{:else}
+										<p class="column-empty">{boardSearch || boardMineOnly || boardGateFilter !== 'all' || boardBlockedFilter !== 'all' ? 'No matching tasks.' : 'No tasks in this status.'}</p>
+									{/each}
+								</div>
+							</section>
+						{/each}
+					</div>
+				{/if}
+			</div>
 		{:else if activeTab === 'members'}
 			<div class="panel section-panel">
 				<header class="section-head">
@@ -466,6 +805,9 @@
 												<span class="hint">{gate.completed_count ?? 0} / {gate.task_count} tasks complete</span>
 											{/if}
 										</div>
+										{#if gate.exit_criteria}
+											<p class="gate-criteria">{gate.exit_criteria}</p>
+										{/if}
 									</div>
 									{#if canManage && gate.is_unlocked && !gate.is_passed}
 										<button
@@ -495,22 +837,25 @@
 								<h3>Sprints</h3>
 							</div>
 						</div>
-						{#if createdSprints.length}
+						{#if sprints.length}
 							<div class="sprint-list">
-								{#each createdSprints as sprint (sprint.id)}
+								{#each sprints as sprint (sprint.id)}
 									<article class="sprint-card">
 										<div>
 											<h4>{sprint.name}</h4>
 											<p class="muted">{sprint.goal || 'No sprint goal provided.'}</p>
 										</div>
-										<span class="hint">{sprint.start_date ?? 'No start'} – {sprint.end_date ?? 'No end'}</span>
+										<div class="sprint-dates">
+											<span class="hint">{sprint.start_date ?? 'No start'} – {sprint.end_date ?? 'No end'}</span>
+											<StatusBadge label={sprint.is_active ? 'Active' : 'Inactive'} tone={sprint.is_active ? 'accent' : 'neutral'} />
+										</div>
 									</article>
 								{/each}
 							</div>
 						{:else}
 							<EmptyState
-								title="Sprint list unavailable"
-								description="The API has sprint creation but no sprint-list endpoint. Sprints created during this visit will appear here."
+								title={sprintsLoaded ? 'No sprints yet' : 'Sprints could not be loaded'}
+								description={sprintsLoaded ? 'Create a sprint to organize the work into a time-boxed cycle.' : 'The sprint list has not loaded.'}
 							/>
 						{/if}
 					</div>
@@ -587,6 +932,88 @@
 			</div>
 		</form>
 	</Modal>
+{/if}
+
+{#if taskModalOpen}
+	<Modal title="Create a task" description="Add work to a gate in this project." onClose={() => (taskModalOpen = false)}>
+		<form class="form-stack" onsubmit={submitTask}>
+			{#if taskCreateError}
+				<ErrorBanner message={messageFromError(taskCreateError, 'Task could not be created.')} />
+			{/if}
+			{#if taskSettingsError}
+				<p class="hint">Using MED priority because the account default was unavailable: {taskSettingsError}</p>
+			{:else}
+				<p class="hint">Default priority: {defaultPriority}</p>
+			{/if}
+			<div class="field">
+				<label for="new-task-title">Title</label>
+				<input id="new-task-title" class="input" bind:value={newTask.title} required maxlength="200" data-initial-focus />
+				<FieldErrors error={taskCreateError} field="title" />
+			</div>
+			<div class="field">
+				<label for="new-task-description">Description <span class="hint">Optional</span></label>
+				<textarea id="new-task-description" class="textarea" bind:value={newTask.description}></textarea>
+				<FieldErrors error={taskCreateError} field="description" />
+			</div>
+			<div class="form-grid">
+				<div class="field">
+					<label for="new-task-priority">Priority</label>
+					<select id="new-task-priority" class="select" bind:value={newTask.priority}>
+						<option value="LOW">LOW</option><option value="MED">MED</option><option value="HIGH">HIGH</option><option value="CRIT">CRIT</option>
+					</select>
+					<FieldErrors error={taskCreateError} field="priority" />
+				</div>
+				<div class="field">
+					<label for="new-task-effort">Effort points</label>
+					<input id="new-task-effort" class="input" type="number" min="1" step="1" bind:value={newTask.effort_points} required />
+					<FieldErrors error={taskCreateError} field="effort_points" />
+				</div>
+			</div>
+			<div class="form-grid">
+				<div class="field">
+					<label for="new-task-gate">Gate</label>
+					<select id="new-task-gate" class="select" bind:value={newTask.gate_id} required>
+						{#each board?.gates ?? [] as gate (gate.id)}
+							<option value={gate.id}>{gate.order}. {gate.name}{gate.is_unlocked ? '' : ' · Locked'}</option>
+						{/each}
+					</select>
+					<FieldErrors error={taskCreateError} field="gate_id" />
+				</div>
+				<div class="field">
+					<label for="new-task-sprint">Sprint <span class="hint">Optional</span></label>
+					<select id="new-task-sprint" class="select" bind:value={newTask.sprint_id}>
+						<option value={null}>No sprint</option>
+						{#each sprints as sprint (sprint.id)}
+							<option value={sprint.id}>{sprint.name}</option>
+						{/each}
+					</select>
+					<FieldErrors error={taskCreateError} field="sprint_id" />
+				</div>
+			</div>
+			<p class="hint">Sprint association uses the task edit endpoint after creation; the create endpoint only accepts a gate.</p>
+			<div class="date-fields">
+				<div class="field"><label for="new-task-start">Start date</label><input id="new-task-start" class="input" type="date" bind:value={newTask.start_date} /><FieldErrors error={taskCreateError} field="start_date" /></div>
+				<div class="field"><label for="new-task-due">Due date</label><input id="new-task-due" class="input" type="date" bind:value={newTask.due_date} /><FieldErrors error={taskCreateError} field="due_date" /></div>
+			</div>
+			<div class="field"><label for="new-task-release">Target release date</label><input id="new-task-release" class="input" type="date" bind:value={newTask.target_release_date} /><FieldErrors error={taskCreateError} field="target_release_date" /></div>
+			<label class="check-row"><input type="checkbox" bind:checked={newTask.is_multiclaimable} /><span>Allow multiclaim</span></label>
+			<div class="form-actions">
+				<button class="button button-quiet" type="button" onclick={() => (taskModalOpen = false)}>Cancel</button>
+				<button class="button" type="submit" disabled={taskCreateBusy}>{taskCreateBusy ? 'Creating…' : 'Create Task'}</button>
+			</div>
+		</form>
+	</Modal>
+{/if}
+
+{#if selectedTaskId !== null}
+	{#key selectedTaskId}
+		<TaskDrawer
+			taskId={selectedTaskId}
+			onClose={() => (selectedTaskId = null)}
+			onUpdated={handleDrawerUpdate}
+			onDeleted={handleDrawerDelete}
+		/>
+	{/key}
 {/if}
 
 {#if memberToRemove}
@@ -740,6 +1167,221 @@
 		font-size: var(--fs-xs);
 	}
 
+	.board-shell {
+		display: grid;
+		gap: 13px;
+	}
+
+	.board-toolbar {
+		display: flex;
+		align-items: end;
+		justify-content: space-between;
+		gap: 14px;
+		padding: 14px;
+	}
+
+	.board-filters,
+	.board-filters .field,
+	.board-columns,
+	.column-heading,
+	.column-totals,
+	.column-tasks,
+	.task-card,
+	.task-card-top,
+	.task-context,
+	.task-card-footer {
+		display: flex;
+	}
+
+	.board-filters {
+		min-width: 0;
+		flex: 1;
+		align-items: end;
+		gap: 10px;
+	}
+
+	.board-filters .field {
+		min-width: 140px;
+		flex-direction: column;
+		gap: 5px;
+	}
+
+	.board-filters .field span,
+	.mine-filter {
+		color: var(--ink-2);
+		font-size: var(--fs-xs);
+	}
+
+	.board-search {
+		flex: 1;
+	}
+
+	.mine-filter {
+		display: inline-flex;
+		min-height: 38px;
+		align-items: center;
+		gap: 7px;
+		white-space: nowrap;
+	}
+
+	.mine-filter input,
+	.check-row input {
+		accent-color: var(--accent);
+	}
+
+	.board-columns {
+		align-items: start;
+		gap: 12px;
+		overflow-x: auto;
+		padding: 1px 2px 12px;
+		scroll-snap-type: x proximity;
+	}
+
+	.board-column {
+		display: grid;
+		width: min(310px, 82vw);
+		min-width: 270px;
+		max-height: min(72vh, 900px);
+		grid-template-rows: auto minmax(0, 1fr);
+		border: 1px solid var(--line);
+		border-radius: var(--r-lg);
+		background: color-mix(in srgb, var(--sunken) 40%, transparent);
+		scroll-snap-align: start;
+	}
+
+	.column-heading {
+		align-items: center;
+		justify-content: space-between;
+		gap: 9px;
+		padding: 13px;
+		border-bottom: 1px solid var(--line);
+		background: color-mix(in srgb, var(--surface) 72%, transparent);
+		border-radius: var(--r-lg) var(--r-lg) 0 0;
+	}
+
+	.column-heading h2 {
+		font: 700 var(--fs-sm) / 1.2 var(--font-display);
+	}
+
+	.column-heading .hint {
+		display: block;
+		margin-top: 4px;
+		font-size: 0.62rem;
+	}
+
+	.column-totals {
+		align-items: center;
+		gap: 7px;
+	}
+
+	.column-tasks {
+		min-height: 90px;
+		align-content: start;
+		flex-direction: column;
+		gap: 9px;
+		overflow-y: auto;
+		padding: 10px;
+	}
+
+	.task-card {
+		align-items: stretch;
+		flex-direction: column;
+		gap: calc(var(--row-pad) * 0.65);
+		padding: calc(var(--row-pad) + 2px);
+		border-radius: var(--r);
+		box-shadow: 0 2px 9px color-mix(in srgb, var(--ink) 5%, transparent);
+	}
+
+	.blocked-card {
+		border-left: 3px solid var(--danger);
+	}
+
+	.task-card-top,
+	.task-context,
+	.task-card-footer {
+		align-items: center;
+		justify-content: space-between;
+		gap: 7px;
+	}
+
+	.task-title {
+		padding: 0;
+		border: 0;
+		background: transparent;
+		color: var(--ink);
+		font: 700 var(--fs-sm) / 1.3 var(--font-display);
+		text-align: left;
+		overflow-wrap: anywhere;
+	}
+
+	.task-title:hover {
+		color: var(--accent);
+	}
+
+	.task-excerpt {
+		display: -webkit-box;
+		overflow: hidden;
+		color: var(--ink-2);
+		font-size: var(--fs-xs);
+		line-clamp: 2;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 2;
+	}
+
+	.task-context,
+	.task-card-footer {
+		flex-wrap: wrap;
+	}
+
+	.task-context :global(.badge) {
+		max-width: 190px;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+
+	.task-card-footer {
+		border-top: 1px solid var(--line);
+		padding-top: calc(var(--row-pad) * 0.55);
+	}
+
+	.assignee {
+		overflow: hidden;
+		color: var(--ink-2);
+		font-size: var(--fs-xs);
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.task-counts {
+		display: inline-flex;
+		gap: 8px;
+		color: var(--ink-3);
+		font: 500 0.67rem / 1.2 var(--font-mono);
+		white-space: nowrap;
+	}
+
+	.quick-status .select {
+		min-height: 32px;
+		padding: 5px 8px;
+		font-size: var(--fs-xs);
+	}
+
+	.column-empty {
+		padding: 14px 8px;
+		color: var(--ink-3);
+		font-size: var(--fs-xs);
+		text-align: center;
+	}
+
+	.sr-only {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip: rect(0, 0, 0, 0);
+		white-space: nowrap;
+	}
+
 	.section-panel {
 		display: grid;
 		gap: 22px;
@@ -840,6 +1482,12 @@
 		gap: 8px 12px;
 	}
 
+	.gate-criteria {
+		max-width: 72ch;
+		color: var(--ink-2);
+		font-size: var(--fs-sm);
+	}
+
 	.api-gap-note {
 		padding: 10px 12px;
 		border-left: 2px solid var(--signal);
@@ -876,6 +1524,12 @@
 		background: color-mix(in srgb, var(--surface) 72%, transparent);
 	}
 
+	.sprint-dates {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+	}
+
 	.sprint-card h4 {
 		font: 650 var(--fs-sm) / 1.2 var(--font-display);
 	}
@@ -893,6 +1547,19 @@
 	.form-actions {
 		justify-content: end;
 		margin-top: 5px;
+	}
+
+	.form-grid {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 12px;
+	}
+
+	.check-row {
+		display: flex;
+		align-items: center;
+		gap: 9px;
+		font-size: var(--fs-sm);
 	}
 
 	.date-fields {
@@ -928,6 +1595,21 @@
 			align-items: stretch;
 			flex-direction: column;
 		}
+
+		.board-toolbar {
+			align-items: stretch;
+			flex-direction: column;
+		}
+
+		.board-filters {
+			align-items: stretch;
+			flex-wrap: wrap;
+		}
+
+		.board-filters .field {
+			min-width: min(100%, 190px);
+			flex: 1;
+		}
 	}
 
 	@media (max-width: 520px) {
@@ -947,6 +1629,15 @@
 		}
 
 		.date-fields {
+			flex-direction: column;
+		}
+
+		.form-grid {
+			grid-template-columns: 1fr;
+		}
+
+		.sprint-dates {
+			align-items: start;
 			flex-direction: column;
 		}
 	}

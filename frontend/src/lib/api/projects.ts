@@ -78,6 +78,10 @@ export function addProjectSprint(
 	return apiPost(`/api/v1/projects/${projectId}/sprints/`, body);
 }
 
+export function getProjectSprints(projectId: number): Promise<Sprint[]> {
+	return apiGet(`/api/v1/projects/${projectId}/sprints/`);
+}
+
 export function getProjectBoard(projectId: number): Promise<ProjectBoard> {
 	return apiGet(`/api/v1/projects/${projectId}/board/`);
 }

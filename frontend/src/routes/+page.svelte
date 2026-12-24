@@ -2,12 +2,13 @@
 	import { onMount } from 'svelte';
 	import { getPool } from '#lib/api/tasks';
 	import { getSchedule } from '#lib/api/schedule';
-	import type { ScheduleResponse, Task } from '#lib/api/types';
+	import type { ScheduleResponse, Task, TaskDetail } from '#lib/api/types';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import ErrorBanner from '#lib/components/ErrorBanner.svelte';
 	import LoadingSkeleton from '#lib/components/LoadingSkeleton.svelte';
 	import ProgressBar from '#lib/components/ProgressBar.svelte';
 	import StatusBadge from '#lib/components/StatusBadge.svelte';
+	import TaskDrawer from '#lib/components/TaskDrawer.svelte';
 	import { refreshWorkspace, projectsState } from '#lib/stores/projects.svelte';
 	import { authState } from '#lib/stores/auth.svelte';
 	import { messageFromError } from '#lib/api/form-errors';
@@ -20,6 +21,7 @@
 	let scheduleLoading = $state(true);
 	let scheduleError = $state('');
 	let schedule = $state<ScheduleResponse | null>(null);
+	let selectedTaskId = $state<number | null>(null);
 
 	let canCreateProject = $derived(
 		projectsState.groves.length === 0 ||
@@ -87,6 +89,24 @@
 			month: 'short',
 			day: 'numeric'
 		});
+	}
+
+	async function refreshPoolPreview(): Promise<void> {
+		try {
+			poolTasks = await getPool();
+			poolError = '';
+		} catch (error) {
+			poolError = messageFromError(error, 'The Task Pool preview could not be loaded.');
+		}
+	}
+
+	async function taskUpdated(_task: TaskDetail): Promise<void> {
+		await refreshPoolPreview();
+	}
+
+	async function taskDeleted(_taskId: number): Promise<void> {
+		selectedTaskId = null;
+		await refreshPoolPreview();
 	}
 </script>
 
@@ -185,10 +205,10 @@
 				<ul class="task-preview">
 					{#each previewTasks as task (task.id)}
 						<li>
-							<a href="/pool">
+							<button class="task-preview-link" type="button" onclick={() => (selectedTaskId = task.id)}>
 								<strong>{task.title}</strong>
 								<span class="hint">{task.project_id ? projectsState.items.find((project) => project.id === task.project_id)?.name ?? 'Project' : 'Project'} · {task.gate?.name ?? 'No gate'}</span>
-							</a>
+							</button>
 							<StatusBadge label={task.priority} tone={task.priority === 'CRIT' || task.priority === 'HIGH' ? 'warn' : 'neutral'} />
 						</li>
 					{/each}
@@ -228,6 +248,17 @@
 		{/if}
 	</section>
 </div>
+
+{#if selectedTaskId !== null}
+	{#key selectedTaskId}
+		<TaskDrawer
+			taskId={selectedTaskId}
+			onClose={() => (selectedTaskId = null)}
+			onUpdated={taskUpdated}
+			onDeleted={taskDeleted}
+		/>
+	{/key}
+{/if}
 
 <style>
 	.dashboard-head {
@@ -372,20 +403,29 @@
 		border-top: 1px solid var(--line);
 	}
 
-	.task-preview a {
+	.task-preview-link {
 		display: grid;
 		min-width: 0;
 		gap: 3px;
+		padding: 0;
+		border: 0;
+		background: transparent;
 		color: var(--ink);
+		text-align: left;
+		cursor: pointer;
 	}
 
-	.task-preview a strong {
+	.task-preview-link:hover {
+		color: var(--accent);
+	}
+
+	.task-preview-link strong {
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
 
-	.task-preview .hint {
+	.task-preview-link .hint {
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;

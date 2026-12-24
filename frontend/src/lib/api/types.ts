@@ -126,6 +126,7 @@ export interface Gate {
 	id: number;
 	order: number;
 	name: string;
+	exit_criteria?: string;
 	is_unlocked: boolean;
 	is_passed: boolean;
 	target_date: string | null;
@@ -186,6 +187,8 @@ export interface TaskDetail extends Task {
 	links: TaskLink[];
 	comments: TaskComment[];
 }
+
+export interface TaskPoolClaimResponse extends Task {}
 
 export interface BoardColumn {
 	status: TaskStatus;
