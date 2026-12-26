@@ -1,7 +1,18 @@
 <script lang="ts">
 	import { page } from '$app/state';
+	import { onMount } from 'svelte';
 
 	let isRegister = $derived(page.url.pathname === '/register');
+	let loginGateState = $state('locked');
+
+	onMount(() => {
+		if (isRegister) return;
+		const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+		const timeout = window.setTimeout(() => {
+			loginGateState = 'active';
+		}, reduceMotion ? 0 : 900);
+		return () => window.clearTimeout(timeout);
+	});
 </script>
 
 <section class="auth-aside" aria-label="About DeleGate">
@@ -67,7 +78,7 @@
 				<h3 class="gate-name">Discovery</h3>
 				<p class="gate-count mono">3/3 done</p>
 			</li>
-			<li class="gate" data-state="locked" data-then="active" style="--fill: 0">
+			<li class="gate" data-state={loginGateState} data-then="active" style="--fill: 0">
 				<div class="gate-rail"><span class="gate-rail-fill"></span></div>
 				<div class="gate-head">
 					<span class="gate-no">G2</span>

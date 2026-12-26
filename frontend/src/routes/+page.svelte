@@ -36,6 +36,17 @@
 	onMount(async () => {
 		try {
 			await refreshWorkspace();
+			if (
+				projectsState.groves.some((grove) => grove.role === 'ADMIN') ||
+				projectsState.items.some((project) => ['GROVE_ADMIN', 'OWNER', 'MANAGER'].includes(project.role))
+			) {
+				const first = projectsState.items[0];
+				if (first) {
+					setActiveProject(first.id);
+					await goto(`/projects/${first.id}?view=gates`, { replace: true });
+					return;
+				}
+			}
 			const first = projectsState.items[0];
 			projectId = first?.id ?? null;
 			projectName = first?.name ?? '';

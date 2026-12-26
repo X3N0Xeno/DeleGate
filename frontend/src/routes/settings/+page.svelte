@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { getSettings, priorities, updateSettings } from '#lib/api/settings';
+	import { getSettings, priorities, updatePassword, updateSettings } from '#lib/api/settings';
 	import type { SettingsData } from '#lib/api/types';
 	import SunModePicker from '#lib/components/SunModePicker.svelte';
 	import { prefsState, setCompactView, setThemeLocal } from '#lib/stores/preferences.svelte';
@@ -11,11 +11,17 @@
 	let error = $state('');
 	let saving = $state(false);
 	let form = $state({
-		default_dashboard: 'OPEN',
 		default_priority: 'MED' as SettingsData['default_priority'],
 		compact_view: false,
-		email_notifications: true
+		email_notifications: true,
+		weekly_digest: true
 	});
+	let passwordForm = $state({
+		current_password: '',
+		new_password: '',
+		confirm_password: ''
+	});
+	let updatingPassword = $state(false);
 
 	const themes = [
 		{ id: 'aether', name: 'Aether Atrium', description: 'Ivory, lush emerald botanical & brass' },
@@ -27,10 +33,10 @@
 		try {
 			const settings = await getSettings();
 			form = {
-				default_dashboard: settings.default_dashboard || 'OPEN',
 				default_priority: settings.default_priority,
 				compact_view: settings.compact_view,
-				email_notifications: settings.email_notifications
+				email_notifications: settings.email_notifications,
+				weekly_digest: settings.weekly_digest
 			};
 			setCompactView(form.compact_view);
 		} catch (reason) {
@@ -47,7 +53,8 @@
 			await updateSettings({
 				default_priority: form.default_priority,
 				compact_view: form.compact_view,
-				email_notifications: form.email_notifications
+				email_notifications: form.email_notifications,
+				weekly_digest: form.weekly_digest
 			});
 			setCompactView(form.compact_view);
 			notify('Preferences saved.', 'success');
@@ -66,6 +73,20 @@
 		} catch (reason) {
 			setThemeLocal(previous);
 			notify(reason instanceof Error ? reason.message : 'Theme could not be saved.', 'error');
+		}
+	}
+
+	async function changePassword(event: SubmitEvent): Promise<void> {
+		event.preventDefault();
+		updatingPassword = true;
+		try {
+			await updatePassword(passwordForm);
+			passwordForm = { current_password: '', new_password: '', confirm_password: '' };
+			notify('Password updated successfully.', 'success');
+		} catch (reason) {
+			notify(reason instanceof Error ? reason.message : 'Password could not be updated.', 'error');
+		} finally {
+			updatingPassword = false;
 		}
 	}
 </script>
@@ -106,16 +127,30 @@
 			<section class="settings-row">
 				<div class="setting-copy"><h2>Workspace</h2><p>What opens when you sign in and what new tasks start with.</p></div>
 				<div class="setting-controls">
-					<div class="field"><label for="default-dashboard">Open to</label><select id="default-dashboard" class="select" bind:value={form.default_dashboard}><option value="OPEN">Open work (mine and finish tasks)</option><option value="GATE">Gate hub</option></select></div>
 					<div class="field"><label for="default-priority">Default task priority</label><select id="default-priority" class="select" bind:value={form.default_priority}>{#each priorities as priority}<option value={priority}>{priority}</option>{/each}</select></div>
 				</div>
 			</section>
 
 			<section class="settings-row">
 				<div class="setting-copy"><h2>Notifications</h2><p>Choose what reaches your inbox.</p></div>
-				<div class="setting-controls"><label class="toggle-row"><span><strong>Email notifications</strong><small>Get an email when a task is assigned to you.</small></span><span class="switch"><input type="checkbox" bind:checked={form.email_notifications} aria-label="Email notifications" /><span class="switch-track"></span></span></label></div>
+				<div class="setting-controls">
+					<label class="toggle-row"><span><strong>Email notifications</strong><small>Get an email when a task is assigned to you.</small></span><span class="switch"><input type="checkbox" bind:checked={form.email_notifications} aria-label="Email notifications" /><span class="switch-track"></span></span></label>
+					<label class="toggle-row"><span><strong>Weekly digest</strong><small>A Monday summary of your delegation activity.</small></span><span class="switch"><input type="checkbox" bind:checked={form.weekly_digest} aria-label="Weekly digest" /><span class="switch-track"></span></span></label>
+				</div>
 			</section>
 			<div class="settings-save"><button class="btn" type="submit" disabled={saving}>{saving ? 'Saving…' : 'Save preferences'}</button></div>
+		</form>
+
+		<form onsubmit={changePassword} class="settings-form password-form">
+			<section class="settings-row">
+				<div class="setting-copy"><h2>Password</h2><p>Use at least 8 characters. You'll stay signed in on this device.</p></div>
+				<div class="setting-controls">
+					<div class="field"><label for="current-password">Current password</label><input id="current-password" class="input" type="password" autocomplete="current-password" bind:value={passwordForm.current_password} required /></div>
+					<div class="field"><label for="new-password">New password</label><input id="new-password" class="input" type="password" autocomplete="new-password" minlength="8" bind:value={passwordForm.new_password} required /></div>
+					<div class="field"><label for="confirm-password">Confirm new password</label><input id="confirm-password" class="input" type="password" autocomplete="new-password" minlength="8" bind:value={passwordForm.confirm_password} required /></div>
+				</div>
+			</section>
+			<div class="settings-save"><button class="btn" type="submit" disabled={updatingPassword}>{updatingPassword ? 'Updating…' : 'Update password'}</button></div>
 		</form>
 	{/if}
 </div>

@@ -2,10 +2,13 @@
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
-	import { getProject, getProjectBoard } from '#lib/api/projects';
+	import { addProjectGate, getProject, getProjectBoard } from '#lib/api/projects';
+	import { createTask, passGate } from '#lib/api/tasks';
 	import type { Gate, ProjectSummary, Task } from '#lib/api/types';
 	import { setActiveProject } from '#lib/stores/projects.svelte';
 	import TaskDrawer from '#lib/components/TaskDrawer.svelte';
+	import Modal from '#lib/components/Modal.svelte';
+	import { notify } from '#lib/stores/toasts.svelte';
 
 	type View = 'gates' | 'board' | 'sprints' | 'roadmap' | 'calendar' | 'list';
 
@@ -18,6 +21,20 @@
 	let statusFilter = $state('all');
 	let gateFilter = $state('all');
 	let activeView = $state<View>((page.url.searchParams.get('view') as View) ?? 'gates');
+	let gateModalOpen = $state(false);
+	let taskModalOpen = $state(false);
+	let gateName = $state('');
+	let gateExitCriteria = $state('');
+	let gateTargetDate = $state('');
+	let taskTitle = $state('');
+	let taskDescription = $state('');
+	let taskGateId = $state('');
+	let taskPriority = $state<Task['priority']>('MED');
+	let taskEffort = $state(3);
+	let taskDueDate = $state('');
+	let taskReleaseDate = $state('');
+	let taskMulticlaim = $state(false);
+	let actionBusy = $state(false);
 
 	const views: Array<{ id: View; label: string }> = [
 		{ id: 'gates', label: 'Stage-Gates' },
@@ -60,6 +77,81 @@
 			: '';
 	}
 
+	async function reloadBoard(): Promise<void> {
+		if (!project) return;
+		const board = await getProjectBoard(project.id);
+		gates = board.gates;
+		tasks = board.columns.flatMap((column) => column.tasks);
+		project = await getProject(project.id);
+	}
+
+	async function submitGate(event: SubmitEvent): Promise<void> {
+		event.preventDefault();
+		if (!project) return;
+		actionBusy = true;
+		try {
+			await addProjectGate(project.id, {
+				name: gateName,
+				exit_criteria: gateExitCriteria,
+				target_date: gateTargetDate || null
+			});
+			gateName = '';
+			gateExitCriteria = '';
+			gateTargetDate = '';
+			gateModalOpen = false;
+			await reloadBoard();
+			notify('Gate added.', 'success');
+		} catch (reason) {
+			notify(reason instanceof Error ? reason.message : 'Gate could not be added.', 'error');
+		} finally {
+			actionBusy = false;
+		}
+	}
+
+	async function submitTask(event: SubmitEvent): Promise<void> {
+		event.preventDefault();
+		if (!project) return;
+		actionBusy = true;
+		try {
+			await createTask(project.id, {
+				title: taskTitle,
+				description: taskDescription,
+				gate_id: Number(taskGateId),
+				priority: taskPriority,
+				effort_points: taskEffort,
+				due_date: taskDueDate || null,
+				target_release_date: taskReleaseDate || null,
+				is_multiclaimable: taskMulticlaim
+			});
+			taskTitle = '';
+			taskDescription = '';
+			taskGateId = '';
+			taskDueDate = '';
+			taskReleaseDate = '';
+			taskMulticlaim = false;
+			taskModalOpen = false;
+			await reloadBoard();
+			notify('Task dispatched.', 'success');
+		} catch (reason) {
+			notify(reason instanceof Error ? reason.message : 'Task could not be dispatched.', 'error');
+		} finally {
+			actionBusy = false;
+		}
+	}
+
+	async function clearGate(gateId: number): Promise<void> {
+		actionBusy = true;
+		try {
+			await passGate(gateId);
+			await reloadBoard();
+			notify('Gate passed.', 'success');
+		} catch (reason) {
+			notify(reason instanceof Error ? reason.message : 'Gate could not be passed.', 'error');
+		} finally {
+			actionBusy = false;
+		}
+	}
+
 	let canManage = $derived(
 		project !== null && ['GROVE_ADMIN', 'OWNER', 'MANAGER'].includes(project.role)
 	);
@@ -94,8 +186,11 @@
 			</div>
 			{#if canManage}
 				<div class="hero-actions">
-					<button class="btn btn-quiet" type="button">Add gate</button>
-					<button class="btn" type="button">New task <kbd>C</kbd></button>
+					<button class="btn btn-quiet" type="button" onclick={() => (gateModalOpen = true)}>Add gate</button>
+					<button class="btn" type="button" onclick={() => {
+						taskGateId = String(gates[0]?.id ?? '');
+						taskModalOpen = true;
+					}}>New task <kbd>C</kbd></button>
 				</div>
 			{:else}
 				<dl class="hero-stats compact-stats">
@@ -119,7 +214,7 @@
 					<p>{gate.is_passed ? 'Cleared' : gate.is_unlocked ? 'Open for mining' : `Opens when G${index} clears`}</p>
 					{#if gate.exit_criteria}<p class="stage-exit">Exit: {gate.exit_criteria}</p>{/if}
 					<span class="stage-count mono">{gate.completed_count ?? 0}/{gate.task_count ?? 0} done</span>
-					{#if gate.is_unlocked && canManage}<button class="btn btn-sm btn-quiet clear-gate" type="button">Clear gate</button>{/if}
+					{#if gate.is_unlocked && canManage && !gate.is_passed}<button class="btn btn-sm btn-quiet clear-gate" type="button" disabled={actionBusy} onclick={() => void clearGate(gate.id)}>Clear gate</button>{/if}
 				</li>
 			{/each}
 		</ol>
@@ -190,4 +285,35 @@
 
 {#if selectedTaskId !== null}
 	<TaskDrawer taskId={selectedTaskId} onClose={() => (selectedTaskId = null)} />
+{/if}
+
+{#if gateModalOpen}
+	<Modal title="Add gate" description="Append a stage gate to this project." onClose={() => (gateModalOpen = false)}>
+		<form class="sheet-stack" onsubmit={submitGate}>
+			<div class="field"><label for="gate-name">Name</label><input id="gate-name" class="input" bind:value={gateName} required /></div>
+			<div class="field"><label for="gate-exit">Exit criteria</label><textarea id="gate-exit" class="textarea" bind:value={gateExitCriteria}></textarea></div>
+			<div class="field"><label for="gate-target">Target date</label><input id="gate-target" class="input" type="date" bind:value={gateTargetDate} /></div>
+			<div class="sheet-actions"><button class="btn btn-quiet" type="button" onclick={() => (gateModalOpen = false)}>Cancel</button><button class="btn" type="submit" disabled={actionBusy}>{actionBusy ? 'Adding…' : 'Add gate'}</button></div>
+		</form>
+	</Modal>
+{/if}
+
+{#if taskModalOpen}
+	<Modal title="Dispatch task" description="Add a task to an existing project gate." onClose={() => (taskModalOpen = false)}>
+		<form class="sheet-stack" onsubmit={submitTask}>
+			<div class="field"><label for="task-title">Title</label><input id="task-title" class="input" bind:value={taskTitle} required /></div>
+			<div class="field"><label for="task-description">Description</label><textarea id="task-description" class="textarea" bind:value={taskDescription}></textarea></div>
+			<div class="field"><label for="task-gate">Gate</label><select id="task-gate" class="select" bind:value={taskGateId} required>{#each gates as gate, index (gate.id)}<option value={gate.id}>G{index + 1} {gate.name}</option>{/each}</select></div>
+			<div class="form-grid">
+				<div class="field"><label for="task-priority">Priority</label><select id="task-priority" class="select" bind:value={taskPriority}><option value="LOW">LOW</option><option value="MED">MED</option><option value="HIGH">HIGH</option><option value="CRIT">CRIT</option></select></div>
+				<div class="field"><label for="task-effort">Effort points</label><input id="task-effort" class="input" type="number" min="1" bind:value={taskEffort} required /></div>
+			</div>
+			<div class="form-grid">
+				<div class="field"><label for="task-due">Due date</label><input id="task-due" class="input" type="date" bind:value={taskDueDate} /></div>
+				<div class="field"><label for="task-release">Target release date</label><input id="task-release" class="input" type="date" bind:value={taskReleaseDate} /></div>
+			</div>
+			<label class="check-row"><input type="checkbox" bind:checked={taskMulticlaim} /><span>Allow multiclaim</span></label>
+			<div class="sheet-actions"><button class="btn btn-quiet" type="button" onclick={() => (taskModalOpen = false)}>Cancel</button><button class="btn" type="submit" disabled={actionBusy}>{actionBusy ? 'Dispatching…' : 'Dispatch task'}</button></div>
+		</form>
+	</Modal>
 {/if}

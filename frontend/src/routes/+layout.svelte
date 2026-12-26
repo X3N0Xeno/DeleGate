@@ -151,6 +151,12 @@
 		}
 	}
 
+	let canManageWorkspace = $derived(
+		projectsState.groves.some((grove) => grove.role === 'ADMIN') ||
+			projectsState.items.some((project) => ['GROVE_ADMIN', 'OWNER', 'MANAGER'].includes(project.role))
+	);
+	let activeGrove = $derived(projectsState.groves[0] ?? null);
+
 	async function retryBootstrap(): Promise<void> {
 		bootComplete = false;
 		try {
@@ -201,6 +207,38 @@
 						<svg class="ico" aria-hidden="true"><use href="#i-mark" /></svg>
 						DeleGate
 					</a>
+
+					<details class="menu project-menu">
+						<summary class="project-summary" aria-label="Select grove">
+							<span class="mono grove-label">Grove</span>
+							<span class="project-current-name">{activeGrove?.name ?? 'No Grove'}</span>
+							<svg class="ico" aria-hidden="true"><use href="#i-chevron" /></svg>
+						</summary>
+						<div class="menu-panel project-menu-panel">
+							<div class="menu-who">
+								<strong>Groves</strong>
+								<span>{projectsState.groves.length} workspace{projectsState.groves.length === 1 ? '' : 's'}</span>
+							</div>
+							<div class="project-menu-list">
+								{#each projectsState.groves as grove (grove.id)}
+									<a
+										class={activeGrove?.id === grove.id ? 'nav-link is-active' : 'nav-link'}
+										href={`/projects?grove=${grove.id}`}
+									>
+										<span class="nav-link-text">{grove.name}</span>
+										{#if activeGrove?.id === grove.id}<span class="menu-check">&check;</span>{/if}
+									</a>
+								{:else}
+									<span class="hint project-empty">No groves yet</span>
+								{/each}
+							</div>
+							<div class="menu-rule"></div>
+							<a class="nav-link" href="/projects?create=grove">
+								<svg class="ico" aria-hidden="true"><use href="#i-plus" /></svg>
+								<span class="nav-link-text">New grove</span>
+							</a>
+						</div>
+					</details>
 
 					{#if !page.url.pathname.startsWith('/profile') && !page.url.pathname.startsWith('/settings')}
 						<details class="menu project-menu">
@@ -282,6 +320,12 @@
 							<a class="nav-link" href="/settings" aria-current={page.url.pathname.startsWith('/settings') ? 'page' : undefined}>
 								<svg class="ico" aria-hidden="true"><use href="#i-sliders" /></svg> Settings
 							</a>
+							{#if canManageWorkspace}
+								<a class="nav-link" href={`/projects/${projectsState.activeProjectId ?? projectsState.items[0]?.id ?? ''}`}>
+									<svg class="ico" aria-hidden="true"><use href="#i-swap" /></svg>
+									Switch to gate hub
+								</a>
+							{/if}
 							<div class="menu-rule"></div>
 							<button class="nav-link" type="button" onclick={signOut}>
 								<svg class="ico" aria-hidden="true"><use href="#i-out" /></svg> Sign out
@@ -318,6 +362,12 @@
 		display: flex;
 		align-items: center;
 		gap: 16px;
+	}
+
+	.grove-label {
+		font-size: 0.72rem;
+		opacity: 0.7;
+		text-transform: uppercase;
 	}
 
 	.sun-panel {

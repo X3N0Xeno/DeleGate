@@ -23,6 +23,10 @@
 	let completed = $derived(projectsState.items.reduce((sum, project) => sum + project.completed_count, 0));
 	let dispatched = $derived(projectsState.items.reduce((sum, project) => sum + project.task_count, 0));
 	let completionRate = $derived(dispatched ? Math.round((completed / dispatched) * 100) : 0);
+	let canSwitchWorkspace = $derived(
+		projectsState.groves.some((grove) => grove.role === 'ADMIN') ||
+			projectsState.items.some((project) => ['GROVE_ADMIN', 'OWNER', 'MANAGER'].includes(project.role))
+	);
 
 	onMount(async () => {
 		try {
@@ -72,7 +76,7 @@
 				<div><h1>{profile.user.full_name || profile.user.username}</h1><p>{profile.role_title || profile.department ? `${profile.role_title}${profile.role_title && profile.department ? ', ' : ''}${profile.department}` : `@${profile.user.username}`}</p></div>
 			</div>
 			<div class="profile-actions">
-				<span class="role-pill">• {profile.preferred_role === 'ASSIGNER' ? 'Assigner' : 'Claimant'} ({profile.preferred_role === 'ASSIGNER' ? 'Gate hub' : 'Mine!'})</span>
+				<span class="role-pill flag flag-accent">{canSwitchWorkspace ? 'Manager / Admin' : 'Member'}</span>
 			</div>
 		</header>
 
@@ -84,6 +88,32 @@
 		</dl>
 
 		<form class="profile-form" onsubmit={save}>
+			<section class="profile-row">
+				<div class="setting-copy"><h2>Groves &amp; Projects</h2><p>Your workspace access is governed by your assigned Grove and Project roles.</p></div>
+				<div class="setting-controls identity-grid">
+					<div class="field full">
+						<span class="label">Groves</span>
+						<div class="assignment-pills">
+							{#each projectsState.groves as grove (grove.id)}
+								<span class="gate-pill">{grove.name} · {grove.role === 'ADMIN' ? 'Grove Admin' : 'Grove Member'}</span>
+							{:else}
+								<span class="hint">Not assigned to a Grove yet.</span>
+							{/each}
+						</div>
+					</div>
+					<div class="field full">
+						<span class="label">Project Assignments</span>
+						<div class="assignment-pills">
+							{#each projectsState.items as project (project.id)}
+								<span class="gate-pill">{project.name} · {project.role.replace('_', ' ')}</span>
+							{:else}
+								<span class="hint">No explicit project assignments (Grove Admins inherit access to all Grove projects).</span>
+							{/each}
+						</div>
+					</div>
+				</div>
+			</section>
+
 			<section class="profile-row">
 				<div class="setting-copy"><h2>Workspace</h2><p>The workspace DeleGate opens when you sign in. You can still switch from the account menu at any time.</p></div>
 				<div class="setting-controls">
@@ -114,3 +144,12 @@
 		</form>
 	{/if}
 </div>
+
+<style>
+	.assignment-pills {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+		margin-top: 6px;
+	}
+</style>
