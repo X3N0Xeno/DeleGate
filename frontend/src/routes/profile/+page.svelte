@@ -1,36 +1,32 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { goto } from '$app/navigation';
 	import { getProfile, updateProfile } from '#lib/api/profile';
-	import { fieldMessages, messageFromError } from '#lib/api/form-errors';
+	import { getPool } from '#lib/api/tasks';
+	import { refreshWorkspace, projectsState } from '#lib/stores/projects.svelte';
+	import { authState } from '#lib/stores/auth.svelte';
 	import { notify } from '#lib/stores/toasts.svelte';
 	import type { ProfileResponse } from '#lib/api/types';
-	import StatusBadge from '#lib/components/StatusBadge.svelte';
 
-	interface ProfileForm {
-		first_name: string;
-		last_name: string;
-		role_title: string;
-		department: string;
-		bio: string;
-	}
-
-	const emptyForm: ProfileForm = {
+	let profile = $state<ProfileResponse | null>(null);
+	let loading = $state(true);
+	let saving = $state(false);
+	let error = $state('');
+	let form = $state({
 		first_name: '',
 		last_name: '',
 		role_title: '',
 		department: '',
 		bio: ''
-	};
-
-	let form = $state<ProfileForm>({ ...emptyForm });
-	let profile = $state<ProfileResponse | null>(null);
-	let loading = $state(true);
-	let saving = $state(false);
-	let loadError = $state('');
-	let errors = $state<Record<string, string[]>>({});
+	});
+	let mined = $state(0);
+	let completed = $derived(projectsState.items.reduce((sum, project) => sum + project.completed_count, 0));
+	let dispatched = $derived(projectsState.items.reduce((sum, project) => sum + project.task_count, 0));
+	let completionRate = $derived(dispatched ? Math.round((completed / dispatched) * 100) : 0);
 
 	onMount(async () => {
 		try {
+			await refreshWorkspace().catch(() => undefined);
 			profile = await getProfile();
 			form = {
 				first_name: profile.user.first_name,
@@ -39,120 +35,82 @@
 				department: profile.department,
 				bio: profile.bio
 			};
-		} catch (error) {
-			loadError = messageFromError(error, 'Could not load your profile.');
+			const pool = await getPool();
+			mined = pool.filter((task) => task.claimed_by?.id === authState.me?.user.id).length;
+		} catch (reason) {
+			error = reason instanceof Error ? reason.message : 'Could not load your profile.';
 		} finally {
 			loading = false;
 		}
 	});
 
-	function fieldError(name: string): string {
-		return errors[name]?.[0] ?? '';
-	}
-
 	async function save(event: SubmitEvent): Promise<void> {
 		event.preventDefault();
 		saving = true;
-		errors = {};
 		try {
 			profile = await updateProfile(form);
 			notify('Profile saved.', 'success');
-		} catch (error) {
-			errors = {
-				first_name: fieldMessages(error, 'first_name'),
-				last_name: fieldMessages(error, 'last_name'),
-				role_title: fieldMessages(error, 'role_title'),
-				department: fieldMessages(error, 'department'),
-				bio: fieldMessages(error, 'bio')
-			};
-			notify(messageFromError(error, 'Profile could not be saved.'), 'error');
+		} catch (reason) {
+			notify(reason instanceof Error ? reason.message : 'Profile could not be saved.', 'error');
 		} finally {
 			saving = false;
 		}
 	}
 </script>
 
-<svelte:head>
-	<title>Profile · DeleGate</title>
-</svelte:head>
+<svelte:head><title>Profile · DeleGate</title></svelte:head>
 
-<div class="page page-narrow">
-{#if profile}
-<header class="page-head">
-	<div class="profile-id">
-		<span class="monogram" aria-hidden="true">{profile.user.username.slice(0, 2).toUpperCase()}</span>
-		<div>
-			<h1 class="page-title">{profile.user.full_name || profile.user.username}</h1>
-			<p class="page-sub">
-				{profile.role_title || profile.department
-					? `${profile.role_title}${profile.role_title && profile.department ? ', ' : ''}${profile.department}`
-					: `@${profile.user.username}`}
-			</p>
-		</div>
-	</div>
-	<StatusBadge label={profile.preferred_role.replace('_', ' ')} tone="accent" />
-</header>
-{/if}
-
-{#if loading}
-	<p class="muted" aria-live="polite">Loading profile…</p>
-{:else if loadError}
-	<div class="note note-danger" role="alert">{loadError}</div>
-{:else if profile}
-	<form class="ledger-form" onsubmit={save}>
-		<section class="setting">
-			<div>
-				<h2 class="setting-title">Identity</h2>
-				<p class="setting-desc">How your name appears on tasks and comments.</p>
+<div class="profile-page">
+	{#if loading}
+		<p class="muted">Loading profile…</p>
+	{:else if error}
+		<div class="error-banner" role="alert">{error}</div>
+	{:else if profile}
+		<header class="profile-head">
+			<div class="profile-id">
+				<span class="monogram">{profile.user.username.slice(0, 2).toUpperCase()}</span>
+				<div><h1>{profile.user.full_name || profile.user.username}</h1><p>{profile.role_title || profile.department ? `${profile.role_title}${profile.role_title && profile.department ? ', ' : ''}${profile.department}` : `@${profile.user.username}`}</p></div>
 			</div>
-			<div class="setting-body">
-				<div class="field-pair">
-					<div class="field">
-						<label for="first_name">First name</label>
-						<input id="first_name" class="input" bind:value={form.first_name} />
-						{#if fieldError('first_name')}<span class="field-error">{fieldError('first_name')}</span>{/if}
-					</div>
-					<div class="field">
-						<label for="last_name">Last name</label>
-						<input id="last_name" class="input" bind:value={form.last_name} />
-						{#if fieldError('last_name')}<span class="field-error">{fieldError('last_name')}</span>{/if}
+			<div class="profile-actions">
+				<span class="role-pill">• {profile.preferred_role === 'ASSIGNER' ? 'Assigner' : 'Claimant'} ({profile.preferred_role === 'ASSIGNER' ? 'Gate hub' : 'Mine!'})</span>
+			</div>
+		</header>
+
+		<dl class="profile-stats">
+			<div><dt>{dispatched}</dt><dd>Tasks dispatched</dd></div>
+			<div><dt>{mined}</dt><dd>Tasks mined</dd></div>
+			<div><dt>{completed}</dt><dd>Completed</dd></div>
+			<div><dt>{completionRate}<small>%</small></dt><dd>Completion rate</dd></div>
+		</dl>
+
+		<form class="profile-form" onsubmit={save}>
+			<section class="profile-row">
+				<div class="setting-copy"><h2>Workspace</h2><p>The workspace DeleGate opens when you sign in. You can still switch from the account menu at any time.</p></div>
+				<div class="setting-controls">
+					<span class="label">Open to</span>
+					<div class="segmented">
+						<button type="button" class={profile.preferred_role !== 'ASSIGNER' ? 'active' : ''} onclick={() => void goto('/')}>Open work</button>
+						<button type="button" class={profile.preferred_role === 'ASSIGNER' ? 'active' : ''} onclick={() => void goto('/projects')}>Gate hub</button>
 					</div>
 				</div>
-				<div class="field">
-					<label for="username">Username</label>
-					<input id="username" class="input" value={profile.user.username} disabled />
-					<span class="hint">Usernames can't be changed.</span>
-				</div>
-				<div class="field">
-					<label for="role_title">Role title</label>
-					<input id="role_title" class="input" bind:value={form.role_title} />
-					{#if fieldError('role_title')}<span class="field-error">{fieldError('role_title')}</span>{/if}
-				</div>
-				<div class="field">
-					<label for="department">Department</label>
-					<input id="department" class="input" bind:value={form.department} />
-					{#if fieldError('department')}<span class="field-error">{fieldError('department')}</span>{/if}
-				</div>
-			</div>
-		</section>
+			</section>
 
-		<section class="setting">
-			<div>
-				<h2 class="setting-title">About</h2>
-				<p class="setting-desc">A few lines for the people you work with.</p>
-			</div>
-			<div class="setting-body">
-				<div class="field">
-					<label for="bio">Bio</label>
-					<textarea id="bio" class="textarea" bind:value={form.bio}></textarea>
-					{#if fieldError('bio')}<span class="field-error">{fieldError('bio')}</span>{/if}
+			<section class="profile-row">
+				<div class="setting-copy"><h2>Identity</h2><p>How your name appears on tasks and comments.</p></div>
+				<div class="setting-controls identity-grid">
+					<div class="field"><label for="first-name">First name</label><input id="first-name" class="input" bind:value={form.first_name} /></div>
+					<div class="field"><label for="last-name">Last name</label><input id="last-name" class="input" bind:value={form.last_name} /></div>
+					<div class="field full"><label for="username">Username</label><input id="username" class="input" value={profile.user.username} disabled /><small>Username can't be changed.</small></div>
+					<div class="field"><label for="role-title">Role title</label><input id="role-title" class="input" bind:value={form.role_title} /></div>
+					<div class="field"><label for="department">Department</label><input id="department" class="input" bind:value={form.department} /></div>
 				</div>
-			</div>
-		</section>
+			</section>
 
-		<div class="setting-foot">
-			<button class="btn" type="submit" disabled={saving}>{saving ? 'Saving…' : 'Save profile'}</button>
-		</div>
-	</form>
-{/if}
+			<section class="profile-row">
+				<div class="setting-copy"><h2>About</h2><p>A few lines for the people you work with.</p></div>
+				<div class="setting-controls"><div class="field"><label for="bio">Bio</label><textarea id="bio" class="textarea" placeholder="What you work on and how to reach you." bind:value={form.bio}></textarea></div></div>
+			</section>
+			<div class="settings-save"><button class="btn" type="submit" disabled={saving}>{saving ? 'Saving…' : 'Save profile'}</button></div>
+		</form>
+	{/if}
 </div>

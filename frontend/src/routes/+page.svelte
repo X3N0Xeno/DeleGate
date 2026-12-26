@@ -1,263 +1,232 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { getPool } from '#lib/api/tasks';
-	import { getSchedule } from '#lib/api/schedule';
-	import type { ScheduleResponse, Task, TaskDetail } from '#lib/api/types';
-	import EmptyState from '#lib/components/EmptyState.svelte';
-	import ErrorBanner from '#lib/components/ErrorBanner.svelte';
-	import LoadingSkeleton from '#lib/components/LoadingSkeleton.svelte';
-	import ProgressBar from '#lib/components/ProgressBar.svelte';
-	import StatusBadge from '#lib/components/StatusBadge.svelte';
-	import TaskDrawer from '#lib/components/TaskDrawer.svelte';
-	import { refreshWorkspace, projectsState } from '#lib/stores/projects.svelte';
+	import { goto } from '$app/navigation';
+	import { getPool, claimTask } from '#lib/api/tasks';
+	import { getProjectBoard } from '#lib/api/projects';
+	import { refreshWorkspace, projectsState, setActiveProject } from '#lib/stores/projects.svelte';
 	import { authState } from '#lib/stores/auth.svelte';
-	import { messageFromError } from '#lib/api/form-errors';
+	import { notify } from '#lib/stores/toasts.svelte';
+	import type { Task } from '#lib/api/types';
+	import TaskDrawer from '#lib/components/TaskDrawer.svelte';
 
-	let workspaceLoading = $state(true);
-	let workspaceError = $state('');
-	let poolLoading = $state(true);
-	let poolError = $state('');
+	type View = 'gates' | 'board' | 'sprints' | 'roadmap' | 'calendar' | 'list';
+
+	let loading = $state(true);
+	let error = $state('');
+	let projectId = $state<number | null>(null);
+	let projectName = $state('');
+	let projectDescription = $state('');
 	let poolTasks = $state<Task[]>([]);
-	let scheduleLoading = $state(true);
-	let scheduleError = $state('');
-	let schedule = $state<ScheduleResponse | null>(null);
+	let queueTasks = $state<Task[]>([]);
+	let gates = $state<Awaited<ReturnType<typeof getProjectBoard>>['gates']>([]);
+	let activeView = $state<View>('gates');
 	let selectedTaskId = $state<number | null>(null);
+	let claiming = $state<number | null>(null);
+	let queueFilter = $state('all');
 
-	let canCreateProject = $derived(
-		projectsState.groves.length === 0 ||
-			projectsState.groves.some((grove) => grove.role === 'ADMIN')
-	);
-	let previewProjects = $derived(projectsState.items.slice(0, 4));
-	let previewGroves = $derived(projectsState.groves.slice(0, 4));
-	let previewTasks = $derived(poolTasks.slice(0, 3));
-	let previewSchedule = $derived(schedule?.tasks.slice(0, 4) ?? []);
+	const views: Array<{ id: View; label: string }> = [
+		{ id: 'gates', label: 'Stage-Gates' },
+		{ id: 'board', label: 'Kanban Board' },
+		{ id: 'sprints', label: 'Backlogs & Sprints' },
+		{ id: 'roadmap', label: 'Visual Roadmap' },
+		{ id: 'calendar', label: 'Calendar' },
+		{ id: 'list', label: 'Spreadsheet List' }
+	];
 
 	onMount(async () => {
-		const start = new Date();
-		const end = new Date(start);
-		end.setDate(end.getDate() + 6);
-
-		const workspaceRequest = refreshWorkspace()
-			.catch((error: unknown) => {
-				workspaceError = messageFromError(error, 'Workspace summaries could not be loaded.');
-			})
-			.finally(() => {
-				workspaceLoading = false;
-			});
-		const poolRequest = getPool()
-			.then((items) => {
-				poolTasks = items;
-			})
-			.catch((error: unknown) => {
-				poolError = messageFromError(error, 'The Task Pool preview could not be loaded.');
-			})
-			.finally(() => {
-				poolLoading = false;
-			});
-		const scheduleRequest = getSchedule({ start: dateKey(start), end: dateKey(end) })
-			.then((result) => {
-				schedule = result;
-			})
-			.catch((error: unknown) => {
-				scheduleError = messageFromError(error, 'The Schedule preview could not be loaded.');
-			})
-			.finally(() => {
-				scheduleLoading = false;
-			});
-
-		await Promise.all([workspaceRequest, poolRequest, scheduleRequest]);
+		try {
+			await refreshWorkspace();
+			const first = projectsState.items[0];
+			projectId = first?.id ?? null;
+			projectName = first?.name ?? '';
+			projectDescription = first?.description ?? '';
+			if (first) {
+				setActiveProject(first.id);
+				const [pool, board] = await Promise.all([
+					getPool(first.id),
+					getProjectBoard(first.id)
+				]);
+				poolTasks = pool.filter((task) => task.status === 'OPEN' && !task.claimed_by);
+				queueTasks = pool.filter((task) => task.claimed_by?.id === authState.me?.user.id);
+				gates = board.gates;
+			}
+		} catch (reason) {
+			error = reason instanceof Error ? reason.message : 'Workspace could not be loaded.';
+		} finally {
+			loading = false;
+		}
 	});
 
-	function dateKey(date: Date): string {
-		const year = date.getFullYear();
-		const month = String(date.getMonth() + 1).padStart(2, '0');
-		const day = String(date.getDate()).padStart(2, '0');
-		return `${year}-${month}-${day}`;
-	}
-
-	function taskDate(task: Task): string | null {
-		const currentSchedule = schedule;
-		if (!currentSchedule) return null;
-		return [task.start_date, task.due_date, task.target_release_date]
-			.filter((value): value is string => value !== null && value >= currentSchedule.start && value <= currentSchedule.end)
-			.sort()[0] ?? null;
-	}
-
-	function prettyDate(value: string | null): string {
-		if (!value) return 'Date not set';
-		return new Date(`${value}T00:00:00`).toLocaleDateString(undefined, {
-			month: 'short',
-			day: 'numeric'
-		});
-	}
-
-	async function refreshPoolPreview(): Promise<void> {
-		try {
-			poolTasks = await getPool();
-			poolError = '';
-		} catch (error) {
-			poolError = messageFromError(error, 'The Task Pool preview could not be loaded.');
+	function selectView(view: View): void {
+		activeView = view;
+		if (view !== 'gates') {
+			void goto(projectId ? `/projects/${projectId}?view=${view}` : '/projects');
 		}
 	}
 
-	async function taskUpdated(_task: TaskDetail): Promise<void> {
-		await refreshPoolPreview();
+	function prettyDate(task: Task): string {
+		const value = task.due_date ?? task.target_release_date ?? task.start_date;
+		return value
+			? new Date(`${value}T00:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+			: '';
 	}
 
-	async function taskDeleted(_taskId: number): Promise<void> {
-		selectedTaskId = null;
-		await refreshPoolPreview();
+	async function mine(task: Task): Promise<void> {
+		claiming = task.id;
+		try {
+			await claimTask(task.id);
+			poolTasks = poolTasks.filter((item) => item.id !== task.id);
+			queueTasks = [...queueTasks, { ...task, claimed_by: authState.me?.user ?? null }];
+			notify('Task claimed.', 'success');
+		} catch (reason) {
+			notify(reason instanceof Error ? reason.message : 'Task could not be claimed.', 'error');
+		} finally {
+			claiming = null;
+		}
 	}
+
+	let completed = $derived(projectId === null ? 0 : projectsState.items.find((item) => item.id === projectId)?.completed_count ?? 0);
+	let taskCount = $derived(projectId === null ? 0 : projectsState.items.find((item) => item.id === projectId)?.task_count ?? 0);
+	let progress = $derived(projectId === null ? 0 : projectsState.items.find((item) => item.id === projectId)?.progress_percent ?? 0);
+	let visibleQueue = $derived(
+		queueFilter === 'all'
+			? queueTasks
+			: queueTasks.filter((task) => task.status.toLowerCase().replace('_', '-') === queueFilter)
+	);
 </script>
 
 <svelte:head>
-	<title>Dashboard · DeleGate</title>
+	<title>Open work · DeleGate</title>
 </svelte:head>
 
-<div class="page">
-	<header class="page-head">
-		<div>
-			<h1 class="page-title">Good work, {authState.me?.user.first_name || authState.me?.user.username}.</h1>
-			<p class="page-sub">A live view of your Groves, project progress, available work, and the week ahead.</p>
-		</div>
-		<div class="head-actions">
-			<a class="btn btn-ghost" href="/projects?create=grove">New Grove</a>
-			{#if canCreateProject}<a class="btn" href="/projects?create=project">New Project</a>{/if}
-		</div>
-	</header>
-
-	{#if workspaceError}<ErrorBanner message={workspaceError} />{/if}
-
-	<dl class="stats">
-		<div class="stat-item"><dt>Accessible Groves</dt><dd>{workspaceLoading ? '…' : projectsState.groves.length}</dd></div>
-		<div class="stat-item"><dt>Accessible Projects</dt><dd>{workspaceLoading ? '…' : projectsState.items.length}</dd></div>
-		<div class="stat-item"><dt>Open to mine</dt><dd>{poolLoading ? '…' : poolTasks.length}</dd></div>
-		<div class="stat-item"><dt>Next seven days</dt><dd>{scheduleLoading ? '…' : previewSchedule.length}</dd></div>
-	</dl>
-
-	<section class="split">
-		<div class="pane pane-main">
-			<div class="pane-head">
-				<h2 class="pane-title">Projects</h2>
-				<a class="pane-aux" href="/projects">Browse all</a>
+<div class="workspace-page">
+	{#if loading}
+		<p class="muted" aria-live="polite">Loading workspace…</p>
+	{:else if error}
+		<div class="error-banner" role="alert">{error}</div>
+	{:else}
+		<header class="workspace-hero">
+			<div>
+				<h1>{projectName || 'DeleGate Workspace'}</h1>
+				<p>{projectDescription || 'Mission-critical cloud delegation engine featuring Stage-Gate governance and collaborative claim mining.'}</p>
 			</div>
-			{#if workspaceLoading}
-				<LoadingSkeleton rows={3} />
-			{:else if previewProjects.length}
-				<ul class="rows">
-					{#each previewProjects as project (project.id)}
-						<li class="row">
-							<span class="row-glyph"><svg class="ico" aria-hidden="true"><use href="#i-board" /></svg></span>
-							<div class="row-main">
-								<a class="row-title" href={`/projects/${project.id}`}>{project.name}</a>
-								<p class="row-meta">
-									{#if project.grove}<span class="gate-pill">{project.grove.name}</span>{/if}
-									<span>{project.completed_count} of {project.task_count} tasks complete</span>
-									<span>{project.role.replace('_', ' ')}</span>
-								</p>
-								<ProgressBar value={project.progress_percent} label={`${project.name} progress`} />
-							</div>
-							<span class="row-figs mono">{project.progress_percent}%</span>
-							<div class="row-action"><a class="btn btn-sm btn-ghost" href={`/projects/${project.id}`}>Open</a></div>
-						</li>
-					{/each}
-				</ul>
-			{:else}
-				<EmptyState title="No accessible projects yet" description="Create a Grove and project to begin organizing work." />
-			{/if}
-			<section class="section-gap">
-				<div class="pane-head">
-					<h2 class="pane-title">Groves</h2>
-					<span class="pane-aux mono">{projectsState.groves.length}</span>
+			<dl class="hero-stats">
+				<div><dt>{poolTasks.length}</dt><dd>Open to mine</dd></div>
+				<div><dt>{queueTasks.length}</dt><dd>In your queue</dd></div>
+				<div><dt>{queueTasks.reduce((sum, task) => sum + task.effort_points, 0)}<small>pts</small></dt><dd>Points in play</dd></div>
+				<div><dt>{completed}</dt><dd>Completed by you</dd></div>
+			</dl>
+		</header>
+
+		<section class="project-progress" aria-label="Project progress">
+			<p>{progress}% of the project is complete</p>
+			<div class="thin-progress"><span style={`width:${progress}%`}></span><i style={`left:${progress}%`}></i></div>
+		</section>
+
+		{#if gates.length}
+			<ol class="stage-timeline">
+				{#each gates as gate, index (gate.id)}
+					<li class={gate.is_passed ? 'is-cleared' : gate.is_unlocked ? 'is-open' : ''}>
+						<div class="stage-track">
+							<span class="stage-node" aria-hidden="true">
+								<svg class="ico"><use href={gate.is_passed ? '#i-check' : gate.is_unlocked ? '#i-lock-open' : '#i-lock'} /></svg>
+							</span>
+						</div>
+						<span class="stage-name">G{index + 1}</span>
+						<strong>{gate.name}</strong>
+						<p>{gate.is_passed ? 'Cleared' : gate.is_unlocked ? 'Open for mining' : `Opens when G${index} clears`}</p>
+						{#if gate.exit_criteria}<p class="stage-exit">Exit: {gate.exit_criteria}</p>{/if}
+						<span class="stage-count mono">{gate.completed_count ?? 0}/{gate.task_count ?? 0} done</span>
+					</li>
+				{/each}
+			</ol>
+		{/if}
+
+		<nav class="view-capsule" aria-label="Project views">
+			{#each views as view}
+				<button
+					type="button"
+					class={activeView === view.id ? 'active' : ''}
+					onclick={() => selectView(view.id)}
+				>
+					{view.label}
+					{#if view.id === 'board'}<span> {poolTasks.length}</span>{/if}
+				</button>
+			{/each}
+		</nav>
+
+		<div class="miners-bar">
+			<svg class="ico" aria-hidden="true"><use href="#i-user" /></svg>
+			<strong>Active Miners</strong>
+			<span>{authState.me?.user.full_name || authState.me?.user.username}</span>
+		</div>
+
+		<div class="limit-note">
+			<strong>Finish what you've started first.</strong>
+			<span>You have 1 active task so you can only mine tasks marked multi-claim until yours is approved.</span>
+		</div>
+
+		<div class="workspace-columns">
+			<section>
+				<div class="section-head">
+					<h2>Open to mine</h2>
+					<p>{poolTasks.length} ready</p>
 				</div>
-				{#if previewGroves.length}
-					<ul class="rows">
-						{#each previewGroves as grove (grove.id)}
-							<li class="row">
-								<span class="row-glyph"><svg class="ico" aria-hidden="true"><use href="#i-gate" /></svg></span>
-								<div class="row-main">
-									<a class="row-title" href="/projects">{grove.name}</a>
-									<p class="row-meta"><span>{grove.role}</span>{#if grove.description}<span>{grove.description}</span>{/if}</p>
-								</div>
-								<div class="row-action"><StatusBadge label={grove.role} tone={grove.role === 'ADMIN' ? 'accent' : 'neutral'} /></div>
-							</li>
-						{/each}
-					</ul>
-				{:else if !workspaceLoading}
-					<p class="empty">No accessible Groves yet.</p>
-				{/if}
-			</section>
-		</div>
-
-		<aside class="pane pane-side">
-			<div class="pane-head">
-				<h2 class="pane-title">Open to mine</h2>
-				<a class="pane-aux mono" href="/pool">{poolTasks.length} ready</a>
-			</div>
-			{#if poolError}
-				<ErrorBanner message={poolError} />
-			{:else if poolLoading}
-				<LoadingSkeleton rows={3} />
-			{:else if previewTasks.length}
-				<ul class="rows">
-					{#each previewTasks as task (task.id)}
-						<li class="row">
-							<span class="row-glyph"><span class="prio" data-p={task.priority} aria-label={`Priority ${task.priority}`}><i></i><i></i><i></i><i></i></span></span>
-							<div class="row-main">
-								<button class="row-title" type="button" onclick={() => (selectedTaskId = task.id)}>{task.title}</button>
-								<p class="row-meta">
-									<span class="gate-pill">{task.gate?.name ?? 'No gate'}</span>
-									<span>{projectsState.items.find((project) => project.id === task.project_id)?.name ?? 'Project'}</span>
+				<ul class="task-ledger">
+					{#each poolTasks as task (task.id)}
+						<li>
+							<span class="prio-bars" data-p={task.priority} aria-label={`Priority ${task.priority}`}><i></i><i></i><i></i></span>
+							<div class="ledger-main">
+								<button class="ledger-title" type="button" onclick={() => (selectedTaskId = task.id)}>{task.title}</button>
+								<p>
+									<span class="gate-pill">G{task.gate?.order ?? 1} {task.gate?.name ?? ''}</span>
+									<span class="gate-pill">{projectName}</span>
+									<span>from @{task.created_by?.username ?? 'team'}</span>
 								</p>
 							</div>
-							<span class="row-figs mono">{task.effort_points} pts</span>
+							<span class="ledger-meta mono">{task.effort_points} pts</span>
+							<span class="ledger-meta">{prettyDate(task)}</span>
+							<button class="btn btn-sm" type="button" disabled={claiming === task.id} onclick={() => void mine(task)}>
+								{claiming === task.id ? 'Mining…' : 'Mine!'}
+							</button>
 						</li>
+					{:else}
+						<li class="ledger-empty">No unlocked tasks are waiting in the pool.</li>
 					{/each}
 				</ul>
-			{:else}
-				<EmptyState title="Nothing waiting in the pool" description="There are no unlocked, unclaimed tasks in the projects you can access." />
-			{/if}
-
-			<section class="section-gap">
-				<div class="pane-head">
-					<h2 class="pane-title">Schedule</h2>
-					<a class="pane-aux" href="/schedule">Open</a>
-				</div>
-				{#if scheduleError}
-					<ErrorBanner message={scheduleError} />
-				{:else if scheduleLoading}
-					<LoadingSkeleton rows={3} />
-				{:else if previewSchedule.length}
-					<ul class="rows">
-						{#each previewSchedule as task (task.id)}
-							<li class="row">
-								<span class="row-glyph"><svg class="ico" aria-hidden="true"><use href="#i-calendar" /></svg></span>
-								<div class="row-main">
-									<a class="row-title" href="/schedule">{task.title}</a>
-									<p class="row-meta">
-										<span>{prettyDate(taskDate(task))}</span>
-										<span>{projectsState.items.find((project) => project.id === task.project_id)?.name ?? 'Project'}</span>
-									</p>
-								</div>
-								<span class="row-figs mono">{task.effort_points} pts</span>
-							</li>
-						{/each}
-					</ul>
-				{:else}
-					<EmptyState title="A clear week ahead" description="No tasks have schedule dates in the next seven days." />
-				{/if}
 			</section>
-		</aside>
-	</section>
+
+			<section>
+				<div class="section-head">
+					<h2>Your queue</h2>
+					<p>{queueTasks.length}</p>
+				</div>
+				<nav class="queue-tabs" aria-label="Queue status">
+					{#each [
+						['all', 'All Mined'],
+						['claimed', 'Claimed'],
+						['in-progress', 'In Progress'],
+						['in-review', 'In Review'],
+						['completed', 'Completed']
+					] as tab}
+						<button type="button" class={queueFilter === tab[0] ? 'active' : ''} onclick={() => (queueFilter = tab[0])}>{tab[1]}</button>
+					{/each}
+				</nav>
+				<ul class="queue-ledger">
+					{#each visibleQueue as task (task.id)}
+						<li>
+							<button type="button" onclick={() => (selectedTaskId = task.id)}>{task.title}</button>
+							<span class="mono">{task.status.replace('_', ' ')}</span>
+						</li>
+					{:else}
+						<li class="ledger-empty">No tasks in this queue.</li>
+					{/each}
+				</ul>
+			</section>
+		</div>
+	{/if}
 </div>
 
 {#if selectedTaskId !== null}
-	{#key selectedTaskId}
-		<TaskDrawer
-			taskId={selectedTaskId}
-			onClose={() => (selectedTaskId = null)}
-			onUpdated={taskUpdated}
-			onDeleted={taskDeleted}
-		/>
-	{/key}
+	<TaskDrawer taskId={selectedTaskId} onClose={() => (selectedTaskId = null)} />
 {/if}

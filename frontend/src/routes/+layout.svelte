@@ -19,6 +19,7 @@
 	import { clearWorkspace, projectsState, refreshWorkspace } from '#lib/stores/projects.svelte';
 	import { notify } from '#lib/stores/toasts.svelte';
 	import type { Theme } from '#lib/api/types';
+	import { getPhaseLabel } from '#lib/styles/circadian';
 	import '#lib/styles/legacy.css';
 
 	let { children }: { children: Snippet } = $props();
@@ -125,7 +126,7 @@
 	$effect(() => {
 		if (!bootComplete || isPublicPath || authState.status !== 'anonymous') return;
 		const next = `${page.url.pathname}${page.url.search}`;
-		void goto(`/login?next=${encodeURIComponent(next)}`, { replaceState: true });
+		void goto(`/login?next=${encodeURIComponent(next)}`, { replace: true });
 	});
 
 	async function changeTheme(theme: Theme): Promise<void> {
@@ -201,58 +202,41 @@
 						DeleGate
 					</a>
 
-					<details class="menu project-menu">
-						<summary class="project-summary" aria-label="Select project">
-							<span class="project-current-name">
-								{projectsState.items.find((project) => project.id === projectsState.activeProjectId)?.name ?? 'Select project'}
-							</span>
-							<svg class="ico" aria-hidden="true"><use href="#i-chevron" /></svg>
-						</summary>
-						<div class="menu-panel project-menu-panel">
-							<div class="menu-who">
-								<strong>Projects</strong>
-								<span>{projectsState.items.length} available</span>
+					{#if !page.url.pathname.startsWith('/profile') && !page.url.pathname.startsWith('/settings')}
+						<details class="menu project-menu">
+							<summary class="project-summary" aria-label="Select project">
+								<span class="project-current-name">
+									{projectsState.items.find((project) => project.id === projectsState.activeProjectId)?.name ?? 'Select project'}
+								</span>
+								<svg class="ico" aria-hidden="true"><use href="#i-chevron" /></svg>
+							</summary>
+							<div class="menu-panel project-menu-panel">
+								<div class="menu-who">
+									<strong>Projects</strong>
+									<span>{projectsState.items.length} available</span>
+								</div>
+								<div class="project-menu-list">
+									{#each projectsState.items as project (project.id)}
+										<a
+											class={projectsState.activeProjectId === project.id ? 'nav-link is-active' : 'nav-link'}
+											href={`/projects/${project.id}`}
+											aria-current={projectsState.activeProjectId === project.id ? 'page' : undefined}
+										>
+											<span class="nav-link-text">{project.name}</span>
+											{#if projectsState.activeProjectId === project.id}<span class="menu-check" aria-hidden="true">✓</span>{/if}
+										</a>
+									{:else}
+										<span class="hint project-empty">No accessible projects yet</span>
+									{/each}
+								</div>
+								<div class="menu-rule"></div>
+								<a class="nav-link" href="/projects?create=project">
+									<svg class="ico" aria-hidden="true"><use href="#i-plus" /></svg>
+									<span class="nav-link-text">New project</span>
+								</a>
 							</div>
-							<div class="project-menu-list">
-								{#each projectsState.items as project (project.id)}
-									<a
-										class={projectsState.activeProjectId === project.id ? 'nav-link is-active' : 'nav-link'}
-										href={`/projects/${project.id}`}
-										aria-current={projectsState.activeProjectId === project.id ? 'page' : undefined}
-									>
-										<span class="nav-link-text">{project.name}</span>
-										{#if projectsState.activeProjectId === project.id}<span class="menu-check" aria-hidden="true">✓</span>{/if}
-									</a>
-								{:else}
-									<span class="hint project-empty">No accessible projects yet</span>
-								{/each}
-							</div>
-							<div class="menu-rule"></div>
-							<a class="nav-link" href="/projects?create=grove">
-								<svg class="ico" aria-hidden="true"><use href="#i-plus" /></svg>
-								<span class="nav-link-text">New Grove</span>
-							</a>
-						</div>
-					</details>
-
-					<nav class="topbar-nav" aria-label="Main navigation">
-						<a class="nav-link" href="/" aria-label="Dashboard" aria-current={page.url.pathname === '/' ? 'page' : undefined}>
-							<svg class="ico" aria-hidden="true"><use href="#i-mark" /></svg>
-							<span class="nav-link-text">Dashboard</span>
-						</a>
-						<a class="nav-link" href="/pool" aria-label="Task Pool" aria-current={page.url.pathname.startsWith('/pool') ? 'page' : undefined}>
-							<svg class="ico" aria-hidden="true"><use href="#i-gate" /></svg>
-							<span class="nav-link-text">Pool</span>
-						</a>
-						<a class="nav-link" href="/schedule" aria-label="Schedule" aria-current={page.url.pathname.startsWith('/schedule') ? 'page' : undefined}>
-							<svg class="ico" aria-hidden="true"><use href="#i-calendar" /></svg>
-							<span class="nav-link-text">Schedule</span>
-						</a>
-						<a class="nav-link" href="/projects" aria-label="Projects" aria-current={page.url.pathname.startsWith('/projects') ? 'page' : undefined}>
-							<svg class="ico" aria-hidden="true"><use href="#i-board" /></svg>
-							<span class="nav-link-text">Projects</span>
-						</a>
-					</nav>
+						</details>
+					{/if}
 				</div>
 
 				<div class="topbar-tools">
@@ -262,7 +246,11 @@
 								<circle cx="12" cy="12" r="4" />
 								<path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4" />
 							</svg>
-							<span class="menu-name">Sun · {prefsState.sunMode}</span>
+							<span class="menu-name">
+								{prefsState.sunMode === 'auto'
+									? `Sun · ${getPhaseLabel(prefsState.sunMode).replace('Bio-Night', 'Bio-Night')}`
+									: getPhaseLabel(prefsState.sunMode)}
+							</span>
 						</summary>
 						<div class="menu-panel sun-panel">
 							<p class="sun-head"><strong>Time of day</strong><span>Following your local sun</span></p>
@@ -280,6 +268,14 @@
 								<strong>{authState.me?.user.full_name || authState.me?.user.username}</strong>
 								<span>@{authState.me?.user.username}</span>
 							</div>
+							<a class="nav-link" href="/" aria-current={page.url.pathname === '/' ? 'page' : undefined}>
+								<svg class="ico" aria-hidden="true"><use href="#i-board" /></svg>
+								Open work
+							</a>
+							<a class="nav-link" href="/projects" aria-current={page.url.pathname === '/projects' ? 'page' : undefined}>
+								<svg class="ico" aria-hidden="true"><use href="#i-gate" /></svg>
+								Gate hub
+							</a>
 							<a class="nav-link" href="/profile" aria-current={page.url.pathname.startsWith('/profile') ? 'page' : undefined}>
 								<svg class="ico" aria-hidden="true"><use href="#i-user" /></svg> Profile
 							</a>
@@ -316,18 +312,6 @@
 	.project-empty {
 		display: block;
 		padding: 6px 10px;
-	}
-
-	.topbar-nav {
-		display: flex;
-		align-items: center;
-		gap: 2px;
-		min-width: 0;
-	}
-
-	.topbar-nav .nav-link {
-		width: auto;
-		white-space: nowrap;
 	}
 
 	.topbar-tools {
@@ -368,13 +352,6 @@
 	}
 
 	@media (max-width: 1000px) {
-		.topbar-nav .nav-link-text {
-			display: none;
-		}
-
-		.topbar-nav .nav-link {
-			padding-inline: 8px;
-		}
 	}
 
 	@media (max-width: 720px) {
@@ -382,13 +359,8 @@
 			gap: 8px;
 		}
 
-		.topbar-nav {
-			gap: 0;
-		}
-
 		.topbar-tools {
 			gap: 8px;
 		}
-
 	}
 </style>

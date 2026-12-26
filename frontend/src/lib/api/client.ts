@@ -47,7 +47,11 @@ export async function apiRequest<T>(
 		if (csrfToken) headers.set(CSRF_HEADER_NAME, csrfToken);
 	}
 
-	const response = await fetch(path, {
+	const normalizedPath = path.startsWith('/api/v1/') && !path.includes('?') && !path.endsWith('/')
+		? `${path}/`
+		: path;
+
+	const response = await fetch(normalizedPath, {
 		method,
 		credentials: 'same-origin',
 		headers,
@@ -55,15 +59,26 @@ export async function apiRequest<T>(
 	});
 
 	let envelope: ApiEnvelope<T> | undefined;
+	let rawBody = '';
 	try {
-		const parsed: unknown = await response.json();
+		rawBody = await response.text();
+		const parsed: unknown = rawBody ? JSON.parse(rawBody) : undefined;
 		if (isEnvelope<T>(parsed)) envelope = parsed;
-	} catch {
+	} catch (error) {
 		envelope = undefined;
 	}
 
 	if (!envelope) {
-		throw new ApiClientError(response.status, 'The API returned an invalid JSON response.');
+		const contentType = response.headers.get('content-type')?.split(';')[0]?.trim() ?? 'unknown';
+		const location = typeof window === 'undefined' ? normalizedPath : `${window.location.origin}${normalizedPath}`;
+		const preview = rawBody
+			.replace(/\s+/g, ' ')
+			.trim()
+			.slice(0, 160);
+		throw new ApiClientError(
+			response.status,
+			`API response was not valid JSON (${response.status} ${response.statusText || 'HTTP'}, ${contentType}) from ${location}${preview ? `: ${preview}` : '.'}`
+		);
 	}
 	if (!response.ok || !envelope.ok) {
 		const apiError = envelope as ApiError;
